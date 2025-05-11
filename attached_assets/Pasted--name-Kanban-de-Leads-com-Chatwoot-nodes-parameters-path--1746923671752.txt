@@ -1,0 +1,77 @@
+{
+  "name": "Kanban de Leads com Chatwoot",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "kanban_leads",
+        "responseMode": "lastNode"
+      },
+      "name": "Webhook Leads",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "const lead = {\n  id: Date.now(),\n  nome: $json.payload.contact.name || 'Sem Nome',\n  email: $json.payload.contact.email || '',\n  phone: $json.payload.contact.phone_number || '',\n  status: 'Novo Lead',\n  chat_url: `https://app.chatwoot.com/app/accounts/YOUR_ACCOUNT_ID/conversations/${$json.payload.conversation.id}`\n};\n\n// Simular banco salvo em memória\nconst kanban = $getWorkflowStaticData('global');\nkanban.leads = kanban.leads || [];\nkanban.leads.push(lead);\n\nreturn [{ json: { message: 'Lead adicionado ao Kanban com sucesso!', lead } }];"
+      },
+      "name": "Salvar no Kanban",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [500, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "const kanban = $getWorkflowStaticData('global');\nconst leads = kanban.leads || [];\n\n// Separar por status\nconst colunas = {\n  'Novo Lead': [],\n  'Contato Iniciado': [],\n  'Reunião Agendada': [],\n  'Lead Perdido': []\n};\n\nleads.forEach(lead => {\n  colunas[lead.status]?.push(lead);\n});\n\nreturn [{ json: colunas }];"
+      },
+      "name": "Organizar Kanban",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [250, 400]
+    },
+    {
+      "parameters": {
+        "functionCode": "const html = [];\nhtml.push('<html><body style=\"font-family:Arial;\">');\nhtml.push('<h2>Kanban de Leads</h2><div style=\"display:flex;gap:20px;\">');\n\nfor (const coluna in $json) {\n  html.push(`<div><h3>${coluna}</h3><ul>`);\n  $json[coluna].forEach(lead => {\n    html.push(`<li><strong>${lead.nome}</strong><br>Email: ${lead.email}<br>Telefone: ${lead.phone}<br><a href='${lead.chat_url}' target='_blank'>Ver Conversa</a></li><br>`);\n  });\n  html.push('</ul></div>');\n}\n\nhtml.push('</div></body></html>');\nreturn [{ json: { html: html.join('') } }];"
+      },
+      "name": "Gerar HTML",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [500, 400]
+    },
+    {
+      "parameters": {
+        "responseData": "={{$json[\"html\"]}}",
+        "responseCode": 200,
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Exibir HTML",
+      "type": "n8n-nodes-base.httpResponse",
+      "typeVersion": 1,
+      "position": [750, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Leads": {
+      "main": [
+        [
+          {
+            "node": "Salvar no Kanban",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Organizar Kanban": {
+      "main": [
+        [
+          {
+            "node": "Gerar HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "
