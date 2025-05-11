@@ -54,16 +54,23 @@ export default function LeadCard({ lead, onClick }: LeadCardProps) {
       <div className="text-sm text-gray-600">{lead.phone}</div>
       
       <div className="mt-2 flex justify-between items-center">
-        <a
-          href={lead.chat_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs text-primary hover:text-primary/80 flex items-center"
-          onClick={handleChatClick}
-        >
-          <MessageSquare className="h-4 w-4 mr-1" />
-          Chat History
-        </a>
+        {lead.chat_url && lead.chat_url.length > 0 ? (
+          <a
+            href={lead.chat_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-primary hover:text-primary/80 flex items-center"
+            onClick={handleChatClick}
+          >
+            <MessageSquare className="h-4 w-4 mr-1" />
+            Chat History
+          </a>
+        ) : (
+          <span className="text-xs text-gray-400 flex items-center">
+            <MessageSquare className="h-4 w-4 mr-1" />
+            No chat available
+          </span>
+        )}
       </div>
     </div>
   );
