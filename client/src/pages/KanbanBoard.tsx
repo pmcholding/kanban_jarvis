@@ -1,14 +1,15 @@
 import { useState } from "react";
+import { DragDropContext } from "react-beautiful-dnd";
 import { useLeads } from "@/contexts/LeadContext";
 import { useStages } from "@/contexts/StageContext";
 import Header from "@/components/Header";
 import KanbanColumn from "@/components/KanbanColumn";
 import NewLeadDialog from "@/components/NewLeadDialog";
 import LeadDetailsDialog from "@/components/LeadDetailsDialog";
-import { Lead, LeadStatus } from "@shared/schema";
+import { Lead } from "@shared/schema";
 
 export default function KanbanBoard() {
-  const { leads, isLoading: leadsLoading } = useLeads();
+  const { leads, isLoading: leadsLoading, reorderLeads } = useLeads();
   const { stages, isLoading: stagesLoading } = useStages();
   const [showNewLeadDialog, setShowNewLeadDialog] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -25,6 +26,14 @@ export default function KanbanBoard() {
         acc[lead.status].push(lead);
         return acc;
       }, {} as Record<string, Lead[]>);
+  
+  // Handle drag end event
+  const handleDragEnd = (result: any) => {
+    // Pass the result to the reorderLeads function in the context
+    if (result.destination) {
+      reorderLeads(result);
+    }
+  };
 
   // Handler for adding a new lead
   const handleAddLead = () => {
@@ -51,20 +60,22 @@ export default function KanbanBoard() {
     <div className="min-h-screen flex flex-col bg-gray-100">
       <Header onAddLead={handleAddLead} />
       
-      <main className="pt-6 flex-grow overflow-hidden">
-        <div className="flex space-x-4 overflow-x-auto pb-6 px-4 pt-2 min-h-[calc(100vh-80px)]">
-          {stages.sort((a, b) => a.order - b.order).map(stage => (
-            <KanbanColumn 
-              key={stage.id}
-              title={stage.name} 
-              status={stage.name}
-              leads={leadsByStatus[stage.name] || []} 
-              color="bg-blue-500"
-              onLeadClick={handleViewLead}
-            />
-          ))}
-        </div>
-      </main>
+      <DragDropContext onDragEnd={handleDragEnd}>
+        <main className="pt-6 flex-grow overflow-hidden">
+          <div className="flex space-x-4 overflow-x-auto pb-6 px-4 pt-2 min-h-[calc(100vh-80px)]">
+            {stages.sort((a, b) => a.order - b.order).map(stage => (
+              <KanbanColumn 
+                key={stage.id}
+                title={stage.name} 
+                status={stage.name}
+                leads={leadsByStatus[stage.name] || []} 
+                color="bg-blue-500"
+                onLeadClick={handleViewLead}
+              />
+            ))}
+          </div>
+        </main>
+      </DragDropContext>
 
       {/* Dialogs */}
       <NewLeadDialog 

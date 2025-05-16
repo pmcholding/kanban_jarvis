@@ -1,10 +1,11 @@
-import { useDrag } from "react-dnd";
+import { Draggable } from "react-beautiful-dnd";
 import { MessageSquare } from "lucide-react";
 import { Lead, LeadStatus, LeadStatusType } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 
 interface LeadCardProps {
   lead: Lead;
+  index: number;
   onClick: (lead: Lead) => void;
 }
 
@@ -15,15 +16,7 @@ const statusClasses = {
   [LeadStatus.LOST]: "border-status-lost",
 };
 
-export default function LeadCard({ lead, onClick }: LeadCardProps) {
-  const [{ isDragging }, drag] = useDrag(() => ({
-    type: "lead",
-    item: { id: lead.id },
-    collect: (monitor) => ({
-      isDragging: !!monitor.isDragging(),
-    }),
-  }));
-
+export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
   const handleCardClick = () => {
     onClick(lead);
   };
@@ -38,14 +31,18 @@ export default function LeadCard({ lead, onClick }: LeadCardProps) {
     : "";
 
   return (
-    <div
-      ref={drag}
-      className={`bg-white rounded-md shadow p-4 mb-3 border-l-4 cursor-pointer
-        transition duration-200 hover:shadow-md hover:-translate-y-1
-        ${statusClasses[lead.status as LeadStatusType] || "border-gray-300"}
-        ${isDragging ? "opacity-60 shadow-lg" : "opacity-100"}`}
-      onClick={handleCardClick}
-    >
+    <Draggable draggableId={lead.id.toString()} index={index}>
+      {(provided, snapshot) => (
+        <div
+          ref={provided.innerRef}
+          {...provided.draggableProps}
+          {...provided.dragHandleProps}
+          className={`bg-white rounded-md shadow p-4 mb-3 border-l-4 cursor-pointer
+            transition duration-200 hover:shadow-md hover:-translate-y-1
+            ${statusClasses[lead.status as LeadStatusType] || "border-gray-300"}
+            ${snapshot.isDragging ? "opacity-80 shadow-lg" : "opacity-100"}`}
+          onClick={handleCardClick}
+        >
       <div className="flex justify-between">
         <h4 className="font-medium text-gray-900">{lead.nome}</h4>
         <div className="text-xs text-gray-500">{timeAgo}</div>
