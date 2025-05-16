@@ -22,6 +22,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(500).json({ message: "Failed to fetch leads" });
     }
   });
+  
+  // Search for leads - This route must come BEFORE the :id route to avoid conflicts
+  app.get("/api/leads/search/:term", async (req: Request, res: Response) => {
+    try {
+      const { term } = req.params;
+      const leads = await storage.searchLeads(term);
+      return res.json(leads);
+    } catch (error) {
+      console.error("Error searching leads:", error);
+      return res.status(500).json({ message: "Failed to search leads" });
+    }
+  });
 
   // Get a single lead by ID
   app.get("/api/leads/:id", async (req: Request, res: Response) => {
@@ -103,17 +115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Search for leads
-  app.get("/api/leads/search/:term", async (req: Request, res: Response) => {
-    try {
-      const { term } = req.params;
-      const leads = await storage.searchLeads(term);
-      return res.json(leads);
-    } catch (error) {
-      console.error("Error searching leads:", error);
-      return res.status(500).json({ message: "Failed to search leads" });
-    }
-  });
+  // Search route has been moved above the :id route to avoid conflicts
 
   // Webhook endpoint for Chatwoot integration
   app.post("/api/webhook/chatwoot", async (req: Request, res: Response) => {
