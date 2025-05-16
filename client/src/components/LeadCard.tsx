@@ -40,17 +40,11 @@ export default function LeadCard({ lead, onClick }: LeadCardProps) {
   return (
     <div
       ref={drag}
-      className={`bg-white rounded-md shadow p-4 mb-3 border-l-4 cursor-pointer transform 
-        transition-all duration-150 ease-in-out 
-        hover:shadow-lg hover:-translate-y-1 
+      className={`bg-white rounded-md shadow p-4 mb-3 border-l-4 cursor-pointer
+        transition duration-200 hover:shadow-md hover:-translate-y-1
         ${statusClasses[lead.status as LeadStatusType] || "border-gray-300"}
-        ${isDragging ? "opacity-70 scale-105 shadow-xl rotate-1 z-50" : "opacity-100"}
-        animate-drop-in drag-none`}
+        ${isDragging ? "opacity-60 shadow-lg" : "opacity-100"}`}
       onClick={handleCardClick}
-      style={{
-        willChange: 'transform, opacity, box-shadow',
-        touchAction: 'manipulation'
-      }}
     >
       <div className="flex justify-between">
         <h4 className="font-medium text-gray-900">{lead.nome}</h4>
