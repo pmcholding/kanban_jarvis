@@ -56,6 +56,14 @@ export default function KanbanBoard() {
   // Handler for viewing lead details
   const handleViewLead = (lead: Lead) => {
     setSelectedLead(lead);
+    
+    // If viewing lead details from search results, clear search after a short delay
+    // This provides a smoother UX and allows users to continue where they left off
+    if (searchResults) {
+      setTimeout(() => {
+        setSearchResults(null);
+      }, 500);
+    }
   };
   
   // Handler for search results
