@@ -35,9 +35,13 @@ export default function KanbanColumn({
           <div 
             ref={provided.innerRef}
             {...provided.droppableProps}
-            className={`p-3 min-h-[200px] flex-grow overflow-y-auto ${
+            className={`p-3 flex-grow h-[calc(100vh-220px)] overflow-y-auto custom-scrollbar ${
               snapshot.isDraggingOver ? "bg-blue-50" : ""
             }`}
+            style={{
+              scrollbarWidth: 'thin',
+              scrollbarColor: '#cbd5e1 #f1f5f9'
+            }}
           >
             {leads.length === 0 && !snapshot.isDraggingOver && (
               <div className="text-gray-400 text-sm text-center mt-10">

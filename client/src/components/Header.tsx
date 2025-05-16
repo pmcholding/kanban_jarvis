@@ -51,13 +51,31 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     }
   };
   
+  // Focus maintenance function to be reused
+  const maintainFocus = useCallback(() => {
+    if (searchInputRef.current) {
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+        
+        // Place cursor at the end of input text
+        if (searchInputRef.current?.value) {
+          const length = searchInputRef.current.value.length;
+          searchInputRef.current.setSelectionRange(length, length);
+        }
+      });
+    }
+  }, []);
+  
   const performSearch = useCallback(async (term: string) => {
     if (term.trim().length < 2) return;
     
+    // Setting this flag to prevent rapid changes while API call is in progress
     setIsSearching(true);
-    const activeElement = document.activeElement;
     
     try {
+      // Force focus before API call to reduce delay
+      maintainFocus();
+      
       const results = await searchLeads(term);
       setSearchResults(results);
       
@@ -77,16 +95,10 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     } finally {
       setIsSearching(false);
       
-      // Restore focus to the search input regardless of search results
-      if (searchInputRef.current) {
-        searchInputRef.current.focus();
-        
-        // Place cursor at the end of the input
-        const inputLength = searchInputRef.current.value.length;
-        searchInputRef.current.setSelectionRange(inputLength, inputLength);
-      }
+      // Force focus after API call completes
+      maintainFocus();
     }
-  }, [searchLeads, toast, onSearch]);
+  }, [searchLeads, toast, onSearch, maintainFocus]);
   
   // Setup event listeners to ensure the search input maintains focus
   useEffect(() => {
@@ -135,11 +147,7 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     }
     
     // Restore focus to the search input after clearing
-    setTimeout(() => {
-      if (searchInputRef.current) {
-        searchInputRef.current.focus();
-      }
-    }, 10);
+    maintainFocus();
   };
 
   const handleRefresh = () => {
