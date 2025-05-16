@@ -55,6 +55,8 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     if (term.trim().length < 2) return;
     
     setIsSearching(true);
+    const activeElement = document.activeElement;
+    
     try {
       const results = await searchLeads(term);
       setSearchResults(results);
@@ -75,27 +77,46 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     } finally {
       setIsSearching(false);
       
-      // Restore focus to the search input after the search is complete
-      setTimeout(() => {
-        if (searchInputRef.current) {
-          searchInputRef.current.focus();
-          
-          // Optionally: Place cursor at the end of the input
-          const inputLength = searchInputRef.current.value.length;
-          searchInputRef.current.setSelectionRange(inputLength, inputLength);
-        }
-      }, 10);
+      // Restore focus to the search input regardless of search results
+      if (searchInputRef.current) {
+        searchInputRef.current.focus();
+        
+        // Place cursor at the end of the input
+        const inputLength = searchInputRef.current.value.length;
+        searchInputRef.current.setSelectionRange(inputLength, inputLength);
+      }
     }
   }, [searchLeads, toast, onSearch]);
   
-  // Clear any pending search timeout when unmounting
+  // Setup event listeners to ensure the search input maintains focus
   useEffect(() => {
+    const inputElement = searchInputRef.current;
+    
+    // When input loses focus but is still in the search process, regain focus
+    const handleFocusOut = () => {
+      if (isSearching && inputElement) {
+        // Use a small delay to allow other click events to process first
+        setTimeout(() => {
+          inputElement.focus();
+        }, 10);
+      }
+    };
+    
+    if (inputElement) {
+      inputElement.addEventListener('focusout', handleFocusOut);
+    }
+    
     return () => {
+      // Clean up all listeners and timeouts
+      if (inputElement) {
+        inputElement.removeEventListener('focusout', handleFocusOut);
+      }
+      
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
       }
     };
-  }, []);
+  }, [isSearching]);
   
   const clearSearch = () => {
     // Clear any pending search timeout
