@@ -118,8 +118,12 @@ export default function StagesManager() {
           description: "The stage has been updated successfully.",
         });
       } else {
-        // Create new stage
-        await createStage(data as InsertStage);
+        // Create new stage - calculate order as the last position
+        const newStageData = {
+          ...data,
+          order: stages.length > 0 ? Math.max(...stages.map(s => s.order)) + 1 : 1
+        };
+        await createStage(newStageData as InsertStage);
         toast({
           title: "Stage Created",
           description: "The new stage has been created successfully.",
