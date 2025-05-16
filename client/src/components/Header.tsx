@@ -32,10 +32,7 @@ export default function Header({ onAddLead }: HeaderProps) {
     <header className="bg-white shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
         <div className="flex items-center">
-          <h1 className="text-2xl font-semibold text-gray-800">Lead Kanban Board</h1>
-          <span className="ml-2 text-gray-500 text-sm font-medium rounded-full bg-gray-100 px-2.5 py-0.5">
-            Chatwoot Integration
-          </span>
+          <h1 className="text-2xl font-semibold text-gray-800">Kanban NightBot</h1>
         </div>
 
         <div className="flex items-center space-x-4">
