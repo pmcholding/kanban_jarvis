@@ -36,6 +36,7 @@ export const leads = pgTable("leads", {
   email: text("email").default(""),
   phone: text("phone").default(""),
   status: text("status").notNull().default(LeadStatus.NEW),
+  position: integer("position").default(0), // Adicionando campo para controlar a posição dentro da coluna
   notes: text("notes").default(""),
   chat_url: text("chat_url").default(""),
   created_at: timestamp("created_at").defaultNow(),

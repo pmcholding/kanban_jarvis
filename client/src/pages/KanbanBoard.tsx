@@ -17,7 +17,7 @@ export default function KanbanBoard() {
 
   const isLoading = leadsLoading || stagesLoading;
 
-  // Group leads by status (filtered by search results if available)
+  // Group leads by status and sort by position (filtered by search results if available)
   const displayLeads = searchResults || leads;
   
   const leadsByStatus = isLoading 
@@ -29,6 +29,19 @@ export default function KanbanBoard() {
         acc[lead.status].push(lead);
         return acc;
       }, {} as Record<string, Lead[]>);
+  
+  // Sort leads in each column by their position value
+  if (!isLoading) {
+    Object.keys(leadsByStatus).forEach(status => {
+      leadsByStatus[status].sort((a, b) => {
+        // Se position não estiver definido, use a ordem natural
+        if (a.position === undefined && b.position === undefined) return 0;
+        if (a.position === undefined) return 1;
+        if (b.position === undefined) return -1;
+        return a.position - b.position;
+      });
+    });
+  }
   
   // Handle drag end event - need special handling when using search results
   const handleDragEnd = (result: any) => {

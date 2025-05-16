@@ -102,17 +102,24 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Update just the status of a lead (for drag and drop) with optional position
+  // Update the status and position of a lead (for drag and drop)
   const updateLeadStatus = async (id: number, status: string, position?: number): Promise<Lead> => {
     try {
+      // Construct the update data depending on whether position is provided
+      const updateData: any = { status };
+      if (position !== undefined) {
+        updateData.position = position;
+      }
+      
       // Optimistic update for more responsive UI
       queryClient.setQueryData(["/api/leads"], (oldData: Lead[] = []) => {
         return oldData.map(lead => 
-          lead.id === id ? { ...lead, status } : lead
+          lead.id === id ? { ...lead, ...updateData } : lead
         );
       });
       
-      return await updateLeadMutation.mutateAsync({ id, leadData: { status } });
+      // Send the update to the server
+      return await updateLeadMutation.mutateAsync({ id, leadData: updateData });
     } catch (error) {
       console.error("Error updating lead status:", error);
       toast({
@@ -134,48 +141,75 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     // Extract the lead ID from the draggableId
     const leadId = parseInt(draggableId.replace('lead-', ''), 10);
     
-    // First, handle optimal UI update - specially needed for search results
     try {
-      // Moving between columns - update status on the server immediately
+      // Get all leads data
+      const currentLeads = queryClient.getQueryData<Lead[]>(["/api/leads"]) || [];
+      const allLeads = [...currentLeads];
+      
+      // Find the lead being moved
+      const movedLeadIndex = allLeads.findIndex(lead => lead.id === leadId);
+      if (movedLeadIndex === -1) {
+        console.error("Could not find lead with ID:", leadId);
+        return; // Lead not found
+      }
+      
+      // Get the lead being moved
+      const movedLead = { ...allLeads[movedLeadIndex] };
+      
+      // Calculate the new numerical position value to store in the database
+      // Use the destination index as the position
+      const position = destination.index;
+      
+      // Moving between columns - update both status and position
       if (source.droppableId !== destination.droppableId) {
-        await updateLeadStatus(leadId, destination.droppableId);
+        // Update status and position on the server
+        await updateLeadStatus(leadId, destination.droppableId, position);
         
-        // Force refresh leads after status change
-        await queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+        // Apply optimistic update to the UI
+        const updatedLead = { 
+          ...movedLead, 
+          status: destination.droppableId, 
+          position: position 
+        };
         
-        // No need for complex state management - let the server handle it
-        console.log(`Successfully moved lead ${leadId} to ${destination.droppableId}`);
+        // Remove the moved lead from the current array
+        const newLeads = allLeads.filter(lead => lead.id !== leadId);
+        
+        // Add the lead to its new position
+        newLeads.push(updatedLead);
+        
+        // Update the cache
+        queryClient.setQueryData(["/api/leads"], newLeads);
+        
+        console.log(`Successfully moved lead ${leadId} to ${destination.droppableId} at position ${position}`);
       } 
-      // Reordering within the same column - just visual for now
+      // Reordering within the same column - update position only
       else {
-        const currentLeads = queryClient.getQueryData<Lead[]>(["/api/leads"]) || [];
-        const allLeads = [...currentLeads];
+        // Update position on the server
+        await updateLeadMutation.mutateAsync({ 
+          id: leadId, 
+          leadData: { position: position } 
+        });
         
-        // Find the moved lead
-        const movedLeadIndex = allLeads.findIndex(lead => lead.id === leadId);
-        
-        if (movedLeadIndex === -1) {
-          console.error("Could not find lead with ID:", leadId);
-          return; // Lead not found
-        }
-        
-        // Create a copy of the full lead data with all its properties
-        const movedLead = { ...allLeads[movedLeadIndex] };
+        // Update position in our local data
+        const updatedLead = { ...movedLead, position: position };
         
         // Get leads in the source column
-        const sourceLeads = allLeads.filter(lead => lead.status === source.droppableId);
+        const columnLeads = allLeads.filter(lead => lead.status === source.droppableId);
         
         // Remove from source position
-        sourceLeads.splice(source.index, 1);
+        columnLeads.splice(source.index, 1);
         
         // Insert at new position
-        sourceLeads.splice(destination.index, 0, movedLead);
+        columnLeads.splice(destination.index, 0, updatedLead);
         
         // Update the leads array with the reordered leads
-        const newLeads = allLeads.filter(lead => lead.status !== source.droppableId).concat(sourceLeads);
+        const newLeads = allLeads.filter(lead => lead.status !== source.droppableId).concat(columnLeads);
         
         // Update the cache immediately for responsiveness
         queryClient.setQueryData(["/api/leads"], newLeads);
+        
+        console.log(`Successfully reordered lead ${leadId} to position ${position}`);
       }
     } catch (error) {
       console.error("Error reordering lead:", error);
