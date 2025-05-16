@@ -7,6 +7,7 @@ import {
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { leadsApi } from "@/lib/api";
 import { Lead, InsertLead, UpdateLead } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 

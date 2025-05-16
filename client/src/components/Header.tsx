@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useLeads } from "@/contexts/LeadContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, RefreshCw, Plus, User, Settings } from "lucide-react";
+import { Search, RefreshCw, Plus, User, Settings, X } from "lucide-react";
 import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
+import { Lead } from "@shared/schema";
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -13,18 +15,67 @@ import {
 
 interface HeaderProps {
   onAddLead: () => void;
+  onSearch?: (results: Lead[] | null) => void;
 }
 
-export default function Header({ onAddLead }: HeaderProps) {
-  const { refreshLeads } = useLeads();
+export default function Header({ onAddLead, onSearch }: HeaderProps) {
+  const { refreshLeads, searchLeads } = useLeads();
   const [searchTerm, setSearchTerm] = useState("");
-
+  const [searchResults, setSearchResults] = useState<Lead[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const { toast } = useToast();
+  
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
-    // Implement search functionality here
+    const value = e.target.value;
+    setSearchTerm(value);
+    
+    if (value.trim().length >= 2) {
+      performSearch(value);
+    } else {
+      setSearchResults([]);
+      setIsSearching(false);
+    }
+  };
+  
+  const performSearch = useCallback(async (term: string) => {
+    if (term.trim().length < 2) return;
+    
+    setIsSearching(true);
+    try {
+      const results = await searchLeads(term);
+      setSearchResults(results);
+      
+      // Pass results to parent component if callback exists
+      if (onSearch) {
+        onSearch(results.length > 0 ? results : null);
+      }
+      
+      if (results.length === 0) {
+        toast({
+          title: "No results",
+          description: `No leads found for "${term}"`,
+        });
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+    } finally {
+      setIsSearching(false);
+    }
+  }, [searchLeads, toast, onSearch]);
+  
+  const clearSearch = () => {
+    setSearchTerm("");
+    setSearchResults([]);
+    setIsSearching(false);
+    
+    // Clear search results in parent
+    if (onSearch) {
+      onSearch(null);
+    }
   };
 
   const handleRefresh = () => {
+    clearSearch();
     refreshLeads();
   };
 
@@ -40,11 +91,21 @@ export default function Header({ onAddLead }: HeaderProps) {
             <Input
               type="text"
               placeholder="Search leads..."
-              className="pl-10 pr-4 py-2"
+              className="pl-10 pr-10 py-2"
               value={searchTerm}
               onChange={handleSearch}
+              disabled={isSearching}
             />
-            <Search className="h-5 w-5 absolute left-3 top-2.5 text-gray-400" />
+            <Search className={`h-5 w-5 absolute left-3 top-2.5 ${isSearching ? 'text-primary animate-pulse' : 'text-gray-400'}`} />
+            {searchTerm && (
+              <button 
+                onClick={clearSearch}
+                className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
+                title="Clear search"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            )}
           </div>
 
           <Button
