@@ -44,7 +44,8 @@ export default function LeadCard({ lead, onClick }: LeadCardProps) {
         transition-all duration-150 ease-in-out 
         hover:shadow-lg hover:-translate-y-1 
         ${statusClasses[lead.status as LeadStatusType] || "border-gray-300"}
-        ${isDragging ? "opacity-70 scale-105 shadow-xl rotate-1 z-50" : "opacity-100"}`}
+        ${isDragging ? "opacity-70 scale-105 shadow-xl rotate-1 z-50" : "opacity-100"}
+        animate-drop-in drag-none`}
       onClick={handleCardClick}
       style={{
         willChange: 'transform, opacity, box-shadow',
