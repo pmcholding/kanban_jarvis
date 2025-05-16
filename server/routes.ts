@@ -79,6 +79,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const leadData = updateLeadSchema.parse(req.body);
+      
+      console.log(`Updating lead ${id} with data:`, leadData);
+      
+      // Special case for repositioning
+      if (leadData.status && leadData.position !== undefined) {
+        // This is a drag operation that updates both status and position
+        console.log(`Drag operation: Moving lead ${id} to status ${leadData.status} at position ${leadData.position}`);
+      } else if (leadData.position !== undefined) {
+        // This is a reordering within the same column
+        console.log(`Reordering: Moving lead ${id} to position ${leadData.position}`);
+      }
+      
       const updatedLead = await storage.updateLead(id, leadData);
       
       if (!updatedLead) {
