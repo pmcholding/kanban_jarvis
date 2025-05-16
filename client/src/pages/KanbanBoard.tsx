@@ -34,18 +34,11 @@ export default function KanbanBoard() {
   const handleDragEnd = (result: any) => {
     if (!result.destination) return;
     
-    // Always clear search after a drag operation for better UX
-    const shouldClearSearch = !!searchResults;
-    
     // Pass the result to the reorderLeads function in the context
     reorderLeads(result);
     
-    // After successful drag, clear search results to show all cards
-    if (shouldClearSearch) {
-      setTimeout(() => {
-        setSearchResults(null);
-      }, 10);
-    }
+    // Não limpamos mais automaticamente os resultados da pesquisa
+    // O usuário controla quando limpar através do botão "Show All Leads"
   };
 
   // Handler for adding a new lead
@@ -56,28 +49,14 @@ export default function KanbanBoard() {
   // Handler for viewing lead details
   const handleViewLead = (lead: Lead) => {
     setSelectedLead(lead);
-    
-    // If viewing lead details from search results, clear search after a short delay
-    // This provides a smoother UX and allows users to continue where they left off
-    if (searchResults) {
-      setTimeout(() => {
-        setSearchResults(null);
-      }, 500);
-    }
+    // Removida a limpeza automática da pesquisa ao visualizar detalhes
   };
   
   // Handler for search results
   const handleSearch = (results: Lead[] | null) => {
     setSearchResults(results);
-    
-    // Clear search results if user completed an action (for better UX)
-    if (results && results.length === 1) {
-      const clearSearchTimeout = setTimeout(() => {
-        setSearchResults(null);
-      }, 1500);
-      
-      return () => clearTimeout(clearSearchTimeout);
-    }
+    // Removido o temporizador automático para limpar resultados
+    // Agora o usuário controla quando limpar a pesquisa
   };
 
   if (isLoading) {
@@ -107,7 +86,7 @@ export default function KanbanBoard() {
               </span>
               <button 
                 onClick={() => setSearchResults(null)}
-                className="text-sm text-blue-700 hover:text-blue-900 font-medium"
+                className="text-sm bg-blue-600 text-white px-3 py-1 rounded-md hover:bg-blue-700 transition-colors"
               >
                 Show All Leads
               </button>
