@@ -8,7 +8,7 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
 });
 
-// Define possible lead statuses
+// Define possible lead statuses (default values)
 export const LeadStatus = {
   NEW: "Novo Lead",
   CONTACTED: "Contato Iniciado",
@@ -17,6 +17,17 @@ export const LeadStatus = {
 } as const;
 
 export type LeadStatusType = typeof LeadStatus[keyof typeof LeadStatus];
+
+// Define stages table
+export const stages = pgTable("stages", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").default(""),
+  color: text("color").notNull().default("#4285F4"),
+  order: integer("order").notNull(),
+  created_at: timestamp("created_at").defaultNow(),
+  updated_at: timestamp("updated_at").defaultNow(),
+});
 
 // Define leads table
 export const leads = pgTable("leads", {
@@ -31,7 +42,20 @@ export const leads = pgTable("leads", {
   updated_at: timestamp("updated_at").defaultNow(),
 });
 
-// Create Zod schema for inserting leads
+// Create Zod schema for stages
+export const insertStageSchema = createInsertSchema(stages).omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+});
+
+export const updateStageSchema = createInsertSchema(stages).omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+}).partial();
+
+// Create Zod schema for leads
 export const insertLeadSchema = createInsertSchema(leads).omit({
   id: true,
   created_at: true,
@@ -58,6 +82,10 @@ export const chatwootWebhookSchema = z.object({
     }),
   }),
 });
+
+export type InsertStage = z.infer<typeof insertStageSchema>;
+export type UpdateStage = z.infer<typeof updateStageSchema>;
+export type Stage = typeof stages.$inferSelect;
 
 export type InsertLead = z.infer<typeof insertLeadSchema>;
 export type UpdateLead = z.infer<typeof updateLeadSchema>;
