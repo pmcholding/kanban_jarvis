@@ -209,11 +209,41 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateLead(id: number, leadData: UpdateLead): Promise<Lead | undefined> {
+    // Se estamos atualizando o status e a posição, precisamos garantir que a posição seja mantida
+    // na coluna de destino
+    if (leadData.status !== undefined && leadData.position !== undefined) {
+      console.log(`Atualizando lead ${id} para status ${leadData.status} na posição ${leadData.position}`);
+      
+      // 1. Precisamos reorganizar os leads na coluna de destino para acomodar o novo lead
+      // na posição especificada
+      
+      // Obter todos os leads no status de destino
+      const leadsInDestinationStatus = await db
+        .select()
+        .from(leads)
+        .where(eq(leads.status, leadData.status));
+      
+      // Atualizar as posições dos leads que estão na posição alvo ou após ela
+      for (const lead of leadsInDestinationStatus) {
+        if (lead.id !== id && lead.position !== null && lead.position >= leadData.position) {
+          await db
+            .update(leads)
+            .set({ 
+              position: lead.position + 1,
+              updated_at: new Date() 
+            })
+            .where(eq(leads.id, lead.id));
+        }
+      }
+    }
+    
+    // Agora podemos atualizar o lead com as novas informações
     const [updatedLead] = await db
       .update(leads)
       .set({ ...leadData, updated_at: new Date() })
       .where(eq(leads.id, id))
       .returning();
+    
     return updatedLead;
   }
 

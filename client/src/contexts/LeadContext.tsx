@@ -164,74 +164,92 @@ export function LeadProvider({ children }: { children: ReactNode }) {
       
       // Moving between columns - update both status and position
       if (source.droppableId !== destination.droppableId) {
-        // 1. Remover o lead da coluna de origem
+        // PRIMEIRO: Atualizar os dados locais para interface responsiva
+        
+        // 1. Remover o lead da lista completa
         const newLeads = allLeads.filter(lead => lead.id !== leadId);
         
-        // 2. Identificar os leads na coluna de destino
+        // 2. Identificar todos os leads na coluna de destino
         const destinationLeads = newLeads.filter(lead => 
           lead.status === destination.droppableId
         );
         
-        // 3. Criar o lead atualizado com o novo status
+        // 3. Criar o lead atualizado com seu novo status e posição exata
         const updatedLead = { 
           ...movedLead, 
-          status: destination.droppableId
+          status: destination.droppableId,
+          position: destination.index
         };
         
         // 4. Inserir o lead movido na posição exata onde foi solto
         destinationLeads.splice(destination.index, 0, updatedLead);
         
-        // 5. Atualizar as posições de todos os leads na coluna de destino
-        for (let i = 0; i < destinationLeads.length; i++) {
+        // 5. Atualizar as posições dos outros leads após a nova posição
+        // para abrir espaço para o novo lead
+        for (let i = destination.index + 1; i < destinationLeads.length; i++) {
           destinationLeads[i].position = i;
         }
         
         // 6. Reconstruir a lista completa de leads
-        const finalLeads = newLeads.filter(lead => 
-          lead.status !== destination.droppableId
-        ).concat(destinationLeads);
+        const finalLeads = [
+          ...newLeads.filter(lead => lead.status !== destination.droppableId),
+          ...destinationLeads
+        ];
         
         // 7. Atualizar o cache imediatamente para responsividade
         queryClient.setQueryData(["/api/leads"], finalLeads);
         
-        // 8. Persistir a mudança no servidor
-        await updateLeadStatus(leadId, destination.droppableId, destination.index);
+        // DEPOIS: Persistir as mudanças no servidor
+        const updateResult = await updateLeadMutation.mutateAsync({ 
+          id: leadId, 
+          leadData: { 
+            status: destination.droppableId,
+            position: destination.index 
+          } 
+        });
         
-        console.log(`Successfully moved lead ${leadId} to ${destination.droppableId} at position ${destination.index}`);
+        console.log(`Successfully moved lead ${leadId} to ${destination.droppableId} at position ${destination.index}`, updateResult);
       } 
       // Reordering within the same column - update position only
       else {
-        // 1. Obter todos os leads da coluna
-        const columnLeads = allLeads.filter(lead => 
+        // PRIMEIRO: Atualizar os dados locais para interface responsiva
+        
+        // 1. Separar os leads da coluna atual
+        const columnLeads = [...allLeads.filter(lead => 
           lead.status === source.droppableId
-        );
+        )];
         
         // 2. Remover o lead da sua posição atual
-        columnLeads.splice(source.index, 1);
+        const [removedLead] = columnLeads.splice(source.index, 1);
         
         // 3. Inserir o lead na nova posição exata
-        columnLeads.splice(destination.index, 0, movedLead);
+        columnLeads.splice(destination.index, 0, {
+          ...removedLead,
+          position: destination.index
+        });
         
         // 4. Atualizar as posições de todos os leads na coluna
-        for (let i = 0; i < columnLeads.length; i++) {
-          columnLeads[i].position = i;
-        }
+        // para garantir que a ordem seja mantida
+        columnLeads.forEach((lead, index) => {
+          lead.position = index;
+        });
         
         // 5. Reconstruir a lista completa de leads
-        const newLeads = allLeads.filter(lead => 
-          lead.status !== source.droppableId
-        ).concat(columnLeads);
+        const newLeads = [
+          ...allLeads.filter(lead => lead.status !== source.droppableId),
+          ...columnLeads
+        ];
         
         // 6. Atualizar o cache imediatamente para responsividade
         queryClient.setQueryData(["/api/leads"], newLeads);
         
-        // 7. Persistir a mudança no servidor
-        await updateLeadMutation.mutateAsync({ 
+        // DEPOIS: Persistir a mudança no servidor
+        const updateResult = await updateLeadMutation.mutateAsync({ 
           id: leadId, 
           leadData: { position: destination.index } 
         });
         
-        console.log(`Successfully reordered lead ${leadId} to position ${destination.index}`);
+        console.log(`Successfully reordered lead ${leadId} to position ${destination.index}`, updateResult);
       }
     } catch (error) {
       console.error("Error reordering lead:", error);

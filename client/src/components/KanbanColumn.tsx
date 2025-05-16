@@ -13,11 +13,18 @@ interface KanbanColumnProps {
 export default function KanbanColumn({ 
   title, 
   status, 
-  leads, 
+  leads: unsortedLeads, // Renomeado para clarificar que estamos recebendo leads não ordenados
   color,
   onLeadClick 
 }: KanbanColumnProps) {
-
+  
+  // Ordenar leads por posição antes de renderizar
+  const leads = [...unsortedLeads].sort((a, b) => {
+    const posA = a.position !== null && a.position !== undefined ? a.position : 0;
+    const posB = b.position !== null && b.position !== undefined ? b.position : 0;
+    return posA - posB;
+  });
+  
   return (
     <div className="bg-gray-50 rounded-lg shadow-md flex-shrink-0 w-[310px] flex flex-col transition-colors duration-200">
       <div className="p-3 border-b border-gray-200 bg-gray-50 rounded-t-lg flex justify-between items-center">
