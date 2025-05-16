@@ -30,11 +30,21 @@ export default function KanbanBoard() {
         return acc;
       }, {} as Record<string, Lead[]>);
   
-  // Handle drag end event
+  // Handle drag end event - need special handling when using search results
   const handleDragEnd = (result: any) => {
+    if (!result.destination) return;
+    
+    // Always clear search after a drag operation for better UX
+    const shouldClearSearch = !!searchResults;
+    
     // Pass the result to the reorderLeads function in the context
-    if (result.destination) {
-      reorderLeads(result);
+    reorderLeads(result);
+    
+    // After successful drag, clear search results to show all cards
+    if (shouldClearSearch) {
+      setTimeout(() => {
+        setSearchResults(null);
+      }, 10);
     }
   };
 
@@ -51,6 +61,15 @@ export default function KanbanBoard() {
   // Handler for search results
   const handleSearch = (results: Lead[] | null) => {
     setSearchResults(results);
+    
+    // Clear search results if user completed an action (for better UX)
+    if (results && results.length === 1) {
+      const clearSearchTimeout = setTimeout(() => {
+        setSearchResults(null);
+      }, 1500);
+      
+      return () => clearTimeout(clearSearchTimeout);
+    }
   };
 
   if (isLoading) {
@@ -76,8 +95,14 @@ export default function KanbanBoard() {
           {searchResults && (
             <div className="mx-4 mb-2 p-2 bg-blue-50 rounded-md flex items-center justify-between">
               <span className="text-sm text-blue-700">
-                Showing {searchResults.length} search results
+                Showing {searchResults.length} search {searchResults.length === 1 ? 'result' : 'results'}
               </span>
+              <button 
+                onClick={() => setSearchResults(null)}
+                className="text-sm text-blue-700 hover:text-blue-900 font-medium"
+              >
+                Show All Leads
+              </button>
             </div>
           )}
           <div className="flex space-x-4 overflow-x-auto pb-6 px-4 pt-2 min-h-[calc(100vh-80px)]">

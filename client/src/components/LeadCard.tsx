@@ -31,7 +31,7 @@ export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
     : "";
 
   return (
-    <Draggable draggableId={lead.id.toString()} index={index}>
+    <Draggable draggableId={`lead-${lead.id}`} index={index}>
       {(provided, snapshot) => {
         return (
           <div

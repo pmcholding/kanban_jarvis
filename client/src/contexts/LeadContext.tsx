@@ -126,7 +126,7 @@ export function LeadProvider({ children }: { children: ReactNode }) {
   
   // Handle reordering of leads using react-beautiful-dnd
   const reorderLeads = async (result: any): Promise<void> => {
-    const { source, destination } = result;
+    const { source, destination, draggableId } = result;
     
     // If dropped outside of a droppable area
     if (!destination) return;
@@ -135,13 +135,26 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     const currentLeads = queryClient.getQueryData<Lead[]>(["/api/leads"]) || [];
     const allLeads = [...currentLeads];
     
+    // Find the lead being moved - we need to use the draggableId (lead id) to ensure
+    // we're getting the right lead even when filtering search results
+    const leadId = parseInt(draggableId.replace('lead-', ''), 10);
+    const movedLeadIndex = allLeads.findIndex(lead => lead.id === leadId);
+    
+    if (movedLeadIndex === -1) {
+      console.error("Could not find lead with ID:", leadId);
+      return; // Lead not found
+    }
+    
+    // Create a copy of the full lead data with all its properties
+    const movedLead = { ...allLeads[movedLeadIndex] };
+    
     // Get leads in the source column
     const sourceLeads = allLeads.filter(lead => lead.status === source.droppableId);
     
     // If reordering in the same column
     if (source.droppableId === destination.droppableId) {
-      // Get the lead being moved
-      const [movedLead] = sourceLeads.splice(source.index, 1);
+      // Remove from source position
+      sourceLeads.splice(source.index, 1);
       
       // Insert at new position
       sourceLeads.splice(destination.index, 0, movedLead);
@@ -156,26 +169,25 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     } 
     // If moving between columns
     else {
-      // Get the lead being moved
-      const [movedLead] = sourceLeads.splice(source.index, 1);
+      // Remove lead from its original array (by ID to ensure correctness)
+      const newLeads = allLeads.filter(lead => lead.id !== leadId);
       
       // Update the status of the moved lead
       const updatedLead = { ...movedLead, status: destination.droppableId };
       
       // Get leads in the destination column
-      const destinationLeads = allLeads.filter(lead => lead.status === destination.droppableId);
+      const destinationLeads = newLeads.filter(lead => lead.status === destination.droppableId);
       
       // Insert at specified position
       destinationLeads.splice(destination.index, 0, updatedLead);
       
       // Update the leads array with both modified columns
-      const newLeads = allLeads
-        .filter(lead => lead.status !== source.droppableId && lead.status !== destination.droppableId)
-        .concat(sourceLeads)
+      const finalLeads = newLeads
+        .filter(lead => lead.status !== destination.droppableId)
         .concat(destinationLeads);
       
       // Update the cache immediately for responsiveness
-      queryClient.setQueryData(["/api/leads"], newLeads);
+      queryClient.setQueryData(["/api/leads"], finalLeads);
       
       // Call API to update the lead status
       try {
