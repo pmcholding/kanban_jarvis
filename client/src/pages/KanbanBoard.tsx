@@ -9,7 +9,7 @@ import LeadDetailsDialog from "@/components/LeadDetailsDialog";
 import { Lead } from "@shared/schema";
 
 export default function KanbanBoard() {
-  const { leads, isLoading: leadsLoading, reorderLeads } = useLeads();
+  const { leads, isLoading: leadsLoading, reorderLeads, refreshLeads, searchLeads } = useLeads();
   const { stages, isLoading: stagesLoading } = useStages();
   const [showNewLeadDialog, setShowNewLeadDialog] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -35,10 +35,30 @@ export default function KanbanBoard() {
     if (!result.destination) return;
     
     // Pass the result to the reorderLeads function in the context
-    reorderLeads(result);
-    
-    // Não limpamos mais automaticamente os resultados da pesquisa
-    // O usuário controla quando limpar através do botão "Show All Leads"
+    reorderLeads(result)
+      .then(() => {
+        // After a successful drag operation with search results, we need to 
+        // refresh the search results to reflect the changes
+        if (searchResults && searchResults.length > 0) {
+          // Refresh the full list first
+          refreshLeads();
+          
+          // Use a small delay to ensure we get fresh data
+          setTimeout(() => {
+            // Re-apply the same search to update positions
+            const searchInput = document.querySelector('input[placeholder*="Pesquisar"]') as HTMLInputElement;
+            if (searchInput && searchInput.value.trim()) {
+              searchLeads(searchInput.value.trim())
+                .then(newResults => {
+                  setSearchResults(newResults);
+                });
+            }
+          }, 300);
+        }
+      })
+      .catch(err => {
+        console.error("Error during drag operation:", err);
+      });
   };
 
   // Handler for adding a new lead

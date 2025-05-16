@@ -53,7 +53,7 @@ export default function LeadDetailsDialog({
   open,
   onOpenChange,
 }: LeadDetailsDialogProps) {
-  const { updateLead, deleteLead } = useLeads();
+  const { updateLead, deleteLead, searchLeads, refreshLeads } = useLeads();
   const { stages, isLoading: stagesLoading } = useStages();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,6 +79,21 @@ export default function LeadDetailsDialog({
         title: "Lead Updated",
         description: "The lead has been successfully updated.",
       });
+      
+      // Refresh lead data if status was changed
+      if (data.status !== lead.status) {
+        refreshLeads();
+        
+        // Check if we need to update search results as well
+        const searchInput = document.querySelector('input[placeholder*="Pesquisar"]') as HTMLInputElement;
+        if (searchInput && searchInput.value.trim()) {
+          // Re-run the search to update results
+          setTimeout(() => {
+            searchLeads(searchInput.value.trim());
+          }, 300);
+        }
+      }
+      
       onOpenChange(false);
     } catch (error) {
       toast({
