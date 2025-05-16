@@ -27,6 +27,21 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   
+  // Focus maintenance function to be reused - defining it first to avoid reference errors
+  const maintainFocus = useCallback(() => {
+    if (searchInputRef.current) {
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+        
+        // Place cursor at the end of input text
+        if (searchInputRef.current?.value) {
+          const length = searchInputRef.current.value.length;
+          searchInputRef.current.setSelectionRange(length, length);
+        }
+      });
+    }
+  }, []);
+  
   // Handle search with debounce to prevent multiple rapid searches
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -36,6 +51,9 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
+    
+    // Maintain focus immediately when typing
+    maintainFocus();
     
     if (value.trim().length >= 2) {
       // Set a timeout to perform the search after user stops typing
@@ -50,21 +68,6 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
       setIsSearching(false);
     }
   };
-  
-  // Focus maintenance function to be reused
-  const maintainFocus = useCallback(() => {
-    if (searchInputRef.current) {
-      requestAnimationFrame(() => {
-        searchInputRef.current?.focus();
-        
-        // Place cursor at the end of input text
-        if (searchInputRef.current?.value) {
-          const length = searchInputRef.current.value.length;
-          searchInputRef.current.setSelectionRange(length, length);
-        }
-      });
-    }
-  }, []);
   
   const performSearch = useCallback(async (term: string) => {
     if (term.trim().length < 2) return;
@@ -100,35 +103,68 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     }
   }, [searchLeads, toast, onSearch, maintainFocus]);
   
-  // Setup event listeners to ensure the search input maintains focus
+  // Setup multiple event listeners to ensure the search input maintains focus
   useEffect(() => {
     const inputElement = searchInputRef.current;
     
-    // When input loses focus but is still in the search process, regain focus
+    // When input loses focus during search or while typing, regain focus immediately
     const handleFocusOut = () => {
       if (isSearching && inputElement) {
-        // Use a small delay to allow other click events to process first
-        setTimeout(() => {
-          inputElement.focus();
-        }, 10);
+        // Focus back immediately
+        maintainFocus();
+      }
+    };
+    
+    // Create a global click handler to check where the click happened
+    // and refocus if necessary during active searching
+    const handleGlobalClick = (e: MouseEvent) => {
+      // If we're in searching mode and the click is outside the input
+      if (isSearching && inputElement && e.target !== inputElement) {
+        // Prevent the default action that might take focus
+        e.preventDefault();
+        
+        // Return focus to our input element
+        maintainFocus();
+      }
+    };
+    
+    // Global keydown to make sure keyboard navigation doesn't move focus
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (isSearching && inputElement) {
+        // Allow Tab key functionality without interference
+        if (e.key !== 'Tab') {
+          maintainFocus();
+        }
       }
     };
     
     if (inputElement) {
+      // Input-specific listeners
       inputElement.addEventListener('focusout', handleFocusOut);
+      inputElement.addEventListener('blur', handleFocusOut);
+      
+      // Global listeners (only active during search)
+      if (isSearching) {
+        document.addEventListener('click', handleGlobalClick, { capture: true });
+        document.addEventListener('keydown', handleGlobalKeyDown, { capture: true });
+      }
     }
     
     return () => {
       // Clean up all listeners and timeouts
       if (inputElement) {
         inputElement.removeEventListener('focusout', handleFocusOut);
+        inputElement.removeEventListener('blur', handleFocusOut);
       }
+      
+      document.removeEventListener('click', handleGlobalClick, { capture: true });
+      document.removeEventListener('keydown', handleGlobalKeyDown, { capture: true });
       
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
       }
     };
-  }, [isSearching]);
+  }, [isSearching, maintainFocus]);
   
   const clearSearch = () => {
     // Clear any pending search timeout
