@@ -16,7 +16,8 @@ type LeadContextType = {
   error: Error | null;
   createLead: (leadData: InsertLead) => Promise<Lead>;
   updateLead: (id: number, leadData: UpdateLead) => Promise<Lead>;
-  updateLeadStatus: (id: number, status: string) => Promise<Lead>;
+  updateLeadStatus: (id: number, status: string, position?: number) => Promise<Lead>;
+  reorderLeads: (result: any) => Promise<void>;
   deleteLead: (id: number) => Promise<void>;
   refreshLeads: () => void;
 };
@@ -99,9 +100,16 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Update just the status of a lead (for drag and drop)
-  const updateLeadStatus = async (id: number, status: string): Promise<Lead> => {
+  // Update just the status of a lead (for drag and drop) with optional position
+  const updateLeadStatus = async (id: number, status: string, position?: number): Promise<Lead> => {
     try {
+      // Optimistic update for more responsive UI
+      queryClient.setQueryData(["/api/leads"], (oldData: Lead[] = []) => {
+        return oldData.map(lead => 
+          lead.id === id ? { ...lead, status } : lead
+        );
+      });
+      
       return await updateLeadMutation.mutateAsync({ id, leadData: { status } });
     } catch (error) {
       console.error("Error updating lead status:", error);
@@ -111,6 +119,70 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         variant: "destructive",
       });
       throw error;
+    }
+  };
+  
+  // Handle reordering of leads using react-beautiful-dnd
+  const reorderLeads = async (result: any): Promise<void> => {
+    const { source, destination } = result;
+    
+    // If dropped outside of a droppable area
+    if (!destination) return;
+    
+    // Get all leads (need to use the current data from the query, not leads prop)
+    const currentLeads = queryClient.getQueryData<Lead[]>(["/api/leads"]) || [];
+    const allLeads = [...currentLeads];
+    
+    // Get leads in the source column
+    const sourceLeads = allLeads.filter(lead => lead.status === source.droppableId);
+    
+    // If reordering in the same column
+    if (source.droppableId === destination.droppableId) {
+      // Get the lead being moved
+      const [movedLead] = sourceLeads.splice(source.index, 1);
+      
+      // Insert at new position
+      sourceLeads.splice(destination.index, 0, movedLead);
+      
+      // Update the leads array with the reordered leads
+      const newLeads = allLeads.filter(lead => lead.status !== source.droppableId).concat(sourceLeads);
+      
+      // Update the cache immediately for responsiveness
+      queryClient.setQueryData(["/api/leads"], newLeads);
+      
+      // No API endpoint for reordering yet, so just update the UI
+    } 
+    // If moving between columns
+    else {
+      // Get the lead being moved
+      const [movedLead] = sourceLeads.splice(source.index, 1);
+      
+      // Update the status of the moved lead
+      const updatedLead = { ...movedLead, status: destination.droppableId };
+      
+      // Get leads in the destination column
+      const destinationLeads = allLeads.filter(lead => lead.status === destination.droppableId);
+      
+      // Insert at specified position
+      destinationLeads.splice(destination.index, 0, updatedLead);
+      
+      // Update the leads array with both modified columns
+      const newLeads = allLeads
+        .filter(lead => lead.status !== source.droppableId && lead.status !== destination.droppableId)
+        .concat(sourceLeads)
+        .concat(destinationLeads);
+      
+      // Update the cache immediately for responsiveness
+      queryClient.setQueryData(["/api/leads"], newLeads);
+      
+      // Call API to update the lead status
+      try {
+        await updateLeadStatus(movedLead.id, destination.droppableId);
+      } catch (error) {
+        console.error("Error moving lead between columns:", error);
+        // Revert the cache on error
+        queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      }
     }
   };
 
@@ -147,6 +219,7 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         createLead,
         updateLead,
         updateLeadStatus,
+        reorderLeads,
         deleteLead,
         refreshLeads,
       }}
