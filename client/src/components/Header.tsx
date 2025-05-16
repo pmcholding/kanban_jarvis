@@ -25,6 +25,7 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
   const [isSearching, setIsSearching] = useState(false);
   const { toast } = useToast();
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   
   // Handle search with debounce to prevent multiple rapid searches
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,6 +74,17 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
       console.error("Search error:", error);
     } finally {
       setIsSearching(false);
+      
+      // Restore focus to the search input after the search is complete
+      setTimeout(() => {
+        if (searchInputRef.current) {
+          searchInputRef.current.focus();
+          
+          // Optionally: Place cursor at the end of the input
+          const inputLength = searchInputRef.current.value.length;
+          searchInputRef.current.setSelectionRange(inputLength, inputLength);
+        }
+      }, 10);
     }
   }, [searchLeads, toast, onSearch]);
   
@@ -100,6 +112,13 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     if (onSearch) {
       onSearch(null);
     }
+    
+    // Restore focus to the search input after clearing
+    setTimeout(() => {
+      if (searchInputRef.current) {
+        searchInputRef.current.focus();
+      }
+    }, 10);
   };
 
   const handleRefresh = () => {
@@ -123,6 +142,8 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
               value={searchTerm}
               onChange={handleSearch}
               disabled={isSearching}
+              ref={searchInputRef}
+              autoComplete="off"
             />
             <Search className={`h-5 w-5 absolute left-3 top-2.5 ${isSearching ? 'text-primary animate-pulse' : 'text-gray-400'}`} />
             {searchTerm && (
