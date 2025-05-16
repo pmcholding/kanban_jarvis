@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LeadStatus, insertLeadSchema } from "@shared/schema";
 import { useLeads } from "@/contexts/LeadContext";
+import { useStages } from "@/contexts/StageContext";
 import { useToast } from "@/hooks/use-toast";
 import { X } from "lucide-react";
 import {
@@ -37,6 +38,7 @@ interface NewLeadDialogProps {
 
 export default function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
   const { createLead } = useLeads();
+  const { stages, isLoading: stagesLoading } = useStages();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -149,10 +151,15 @@ export default function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value={LeadStatus.NEW}>New Lead</SelectItem>
-                      <SelectItem value={LeadStatus.CONTACTED}>Contact Initiated</SelectItem>
-                      <SelectItem value={LeadStatus.MEETING}>Meeting Scheduled</SelectItem>
-                      <SelectItem value={LeadStatus.LOST}>Lost Lead</SelectItem>
+                      {stagesLoading ? (
+                        <SelectItem value={LeadStatus.NEW}>Loading...</SelectItem>
+                      ) : (
+                        stages.map(stage => (
+                          <SelectItem key={stage.id} value={stage.name}>
+                            {stage.name}
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
                   <FormMessage />

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLeads } from "@/contexts/LeadContext";
+import { useStages } from "@/contexts/StageContext";
 import Header from "@/components/Header";
 import KanbanColumn from "@/components/KanbanColumn";
 import NewLeadDialog from "@/components/NewLeadDialog";
@@ -7,30 +8,23 @@ import LeadDetailsDialog from "@/components/LeadDetailsDialog";
 import { Lead, LeadStatus } from "@shared/schema";
 
 export default function KanbanBoard() {
-  const { leads, isLoading } = useLeads();
+  const { leads, isLoading: leadsLoading } = useLeads();
+  const { stages, isLoading: stagesLoading } = useStages();
   const [showNewLeadDialog, setShowNewLeadDialog] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
+  const isLoading = leadsLoading || stagesLoading;
+
   // Group leads by status
   const leadsByStatus = isLoading 
-    ? {
-        [LeadStatus.NEW]: [],
-        [LeadStatus.CONTACTED]: [],
-        [LeadStatus.MEETING]: [],
-        [LeadStatus.LOST]: []
-      }
+    ? {}
     : leads.reduce((acc, lead) => {
         if (!acc[lead.status]) {
           acc[lead.status] = [];
         }
         acc[lead.status].push(lead);
         return acc;
-      }, {
-        [LeadStatus.NEW]: [],
-        [LeadStatus.CONTACTED]: [],
-        [LeadStatus.MEETING]: [],
-        [LeadStatus.LOST]: []
-      } as Record<string, Lead[]>);
+      }, {} as Record<string, Lead[]>);
 
   // Handler for adding a new lead
   const handleAddLead = () => {
@@ -42,43 +36,33 @@ export default function KanbanBoard() {
     setSelectedLead(lead);
   };
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-gray-100">
+        <Header onAddLead={handleAddLead} />
+        <div className="flex justify-center items-center flex-grow">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-gray-900"></div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-gray-100">
       <Header onAddLead={handleAddLead} />
       
       <main className="pt-6 flex-grow overflow-hidden">
         <div className="flex space-x-4 overflow-x-auto pb-6 px-4 pt-2 min-h-[calc(100vh-80px)]">
-          <KanbanColumn 
-            title="New Lead" 
-            status={LeadStatus.NEW}
-            leads={leadsByStatus[LeadStatus.NEW]} 
-            color="bg-status-new"
-            onLeadClick={handleViewLead}
-          />
-          
-          <KanbanColumn 
-            title="Contact Initiated" 
-            status={LeadStatus.CONTACTED}
-            leads={leadsByStatus[LeadStatus.CONTACTED]} 
-            color="bg-status-contacted"
-            onLeadClick={handleViewLead}
-          />
-          
-          <KanbanColumn 
-            title="Meeting Scheduled" 
-            status={LeadStatus.MEETING}
-            leads={leadsByStatus[LeadStatus.MEETING]} 
-            color="bg-status-meeting"
-            onLeadClick={handleViewLead}
-          />
-          
-          <KanbanColumn 
-            title="Lost Lead" 
-            status={LeadStatus.LOST}
-            leads={leadsByStatus[LeadStatus.LOST]} 
-            color="bg-status-lost"
-            onLeadClick={handleViewLead}
-          />
+          {stages.sort((a, b) => a.order - b.order).map(stage => (
+            <KanbanColumn 
+              key={stage.id}
+              title={stage.name} 
+              status={stage.name}
+              leads={leadsByStatus[stage.name] || []} 
+              color="bg-blue-500"
+              onLeadClick={handleViewLead}
+            />
+          ))}
         </div>
       </main>
 

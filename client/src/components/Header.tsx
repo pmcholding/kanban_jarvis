@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useLeads } from "@/contexts/LeadContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, RefreshCw, Plus, User } from "lucide-react";
+import { Search, RefreshCw, Plus, User, Settings } from "lucide-react";
+import { Link } from "wouter";
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -63,6 +64,13 @@ export default function Header({ onAddLead }: HeaderProps) {
             <Plus className="h-4 w-4 mr-1" />
             Add Lead
           </Button>
+          
+          <Link href="/stages">
+            <Button variant="outline" size="sm" className="text-gray-700">
+              <Settings className="h-4 w-4 mr-1" />
+              Manage Stages
+            </Button>
+          </Link>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

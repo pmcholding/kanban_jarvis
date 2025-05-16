@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Lead, LeadStatus, updateLeadSchema } from "@shared/schema";
 import { useLeads } from "@/contexts/LeadContext";
+import { useStages } from "@/contexts/StageContext";
 import { useToast } from "@/hooks/use-toast";
 import { Mail, Phone, MessageSquare, X, Trash2 } from "lucide-react";
 import {
