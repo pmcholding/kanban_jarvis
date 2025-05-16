@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useLeads } from "@/contexts/LeadContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -24,15 +24,28 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
   const [searchResults, setSearchResults] = useState<Lead[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const { toast } = useToast();
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
+  // Handle search with debounce to prevent multiple rapid searches
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setSearchTerm(value);
     
+    // Clear any existing timeout
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    
     if (value.trim().length >= 2) {
-      performSearch(value);
+      // Set a timeout to perform the search after user stops typing
+      searchTimeoutRef.current = setTimeout(() => {
+        performSearch(value);
+      }, 500); // 500ms debounce
     } else {
       setSearchResults([]);
+      if (onSearch) {
+        onSearch(null);
+      }
       setIsSearching(false);
     }
   };
@@ -63,7 +76,22 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
     }
   }, [searchLeads, toast, onSearch]);
   
+  // Clear any pending search timeout when unmounting
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
+  }, []);
+  
   const clearSearch = () => {
+    // Clear any pending search timeout
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+      searchTimeoutRef.current = null;
+    }
+    
     setSearchTerm("");
     setSearchResults([]);
     setIsSearching(false);
