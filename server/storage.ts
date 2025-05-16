@@ -184,10 +184,27 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createLead(leadData: InsertLead): Promise<Lead> {
+    // Determinar a posição correta para o novo lead (no final da coluna)
+    const sameStatusLeads = await db.select()
+      .from(leads)
+      .where(eq(leads.status, leadData.status || LeadStatus.NEW));
+    
+    // Calcular a nova posição (maior posição atual + 1 ou 0 se não houver leads)
+    let nextPosition = 0;
+    if (sameStatusLeads.length > 0) {
+      const maxPosition = Math.max(...sameStatusLeads.map(lead => lead.position || 0));
+      nextPosition = maxPosition + 1;
+    }
+    
+    // Inserir o lead com a posição calculada
     const [lead] = await db
       .insert(leads)
-      .values(leadData)
+      .values({
+        ...leadData,
+        position: nextPosition
+      })
       .returning();
+    
     return lead;
   }
 

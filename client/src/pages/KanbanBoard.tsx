@@ -35,10 +35,9 @@ export default function KanbanBoard() {
     Object.keys(leadsByStatus).forEach(status => {
       leadsByStatus[status].sort((a, b) => {
         // Se position não estiver definido, use a ordem natural
-        if (a.position === undefined && b.position === undefined) return 0;
-        if (a.position === undefined) return 1;
-        if (b.position === undefined) return -1;
-        return a.position - b.position;
+        const posA = a.position !== null && a.position !== undefined ? a.position : 0;
+        const posB = b.position !== null && b.position !== undefined ? b.position : 0;
+        return posA - posB;
       });
     });
   }
