@@ -34,11 +34,21 @@ export default function KanbanBoard() {
   const handleDragEnd = (result: any) => {
     if (!result.destination) return;
     
-    // Pass the result to the reorderLeads function in the context
-    reorderLeads(result);
+    // Verificar se estamos movendo entre colunas diferentes
+    const isCrossColumnDrag = result.source.droppableId !== result.destination.droppableId;
     
-    // Não limpamos mais automaticamente os resultados da pesquisa
-    // O usuário controla quando limpar através do botão "Show All Leads"
+    // Se o usuário está usando os resultados da pesquisa e movendo entre colunas,
+    // vamos limpar a pesquisa automaticamente após o movimento para mostrar o resultado
+    const shouldClearSearch = !!searchResults && isCrossColumnDrag;
+    
+    // Pass the result to the reorderLeads function in the context
+    reorderLeads(result).then(() => {
+      if (shouldClearSearch) {
+        setTimeout(() => {
+          setSearchResults(null);
+        }, 500); // Pequeno atraso para garantir que o usuário veja a mudança
+      }
+    });
   };
 
   // Handler for adding a new lead

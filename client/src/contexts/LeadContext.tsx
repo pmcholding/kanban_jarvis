@@ -105,16 +105,19 @@ export function LeadProvider({ children }: { children: ReactNode }) {
   // Update just the status of a lead (for drag and drop) with optional position
   const updateLeadStatus = async (id: number, status: string, position?: number): Promise<Lead> => {
     try {
-      // Optimistic update for more responsive UI
-      queryClient.setQueryData(["/api/leads"], (oldData: Lead[] = []) => {
-        return oldData.map(lead => 
-          lead.id === id ? { ...lead, status } : lead
-        );
-      });
+      // Mais simples e direto - temos a lógica otimista já implementada em reorderLeads
+      const updatedLead = await updateLeadMutation.mutateAsync({ id, leadData: { status } });
       
-      return await updateLeadMutation.mutateAsync({ id, leadData: { status } });
+      // Depois de uma atualização bem-sucedida, atualize a lista completa para manter a consistência
+      await queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      
+      return updatedLead;
     } catch (error) {
       console.error("Error updating lead status:", error);
+      
+      // Já que a atualização otimista foi feita em reorderLeads, só precisamos recarregar os dados aqui
+      await queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      
       toast({
         title: "Error",
         description: "Failed to update lead status",
@@ -148,11 +151,11 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     // Create a copy of the full lead data with all its properties
     const movedLead = { ...allLeads[movedLeadIndex] };
     
-    // Get leads in the source column
-    const sourceLeads = allLeads.filter(lead => lead.status === source.droppableId);
-    
     // If reordering in the same column
     if (source.droppableId === destination.droppableId) {
+      // Get leads in the source column
+      const sourceLeads = allLeads.filter(lead => lead.status === source.droppableId);
+      
       // Remove from source position
       sourceLeads.splice(source.index, 1);
       
@@ -166,36 +169,46 @@ export function LeadProvider({ children }: { children: ReactNode }) {
       queryClient.setQueryData(["/api/leads"], newLeads);
       
       // No API endpoint for reordering yet, so just update the UI
+      return Promise.resolve();
     } 
     // If moving between columns
     else {
-      // Remove lead from its original array (by ID to ensure correctness)
-      const newLeads = allLeads.filter(lead => lead.id !== leadId);
-      
-      // Update the status of the moved lead
+      // Remove the moved lead from its original status and update its status
       const updatedLead = { ...movedLead, status: destination.droppableId };
       
-      // Get leads in the destination column
-      const destinationLeads = newLeads.filter(lead => lead.status === destination.droppableId);
+      // Create a new array without the moved lead
+      const leadsWithoutMoved = allLeads.filter(lead => lead.id !== leadId);
       
-      // Insert at specified position
-      destinationLeads.splice(destination.index, 0, updatedLead);
+      // Add the updated lead to the array
+      const finalLeads = [...leadsWithoutMoved, updatedLead];
       
-      // Update the leads array with both modified columns
-      const finalLeads = newLeads
-        .filter(lead => lead.status !== destination.droppableId)
-        .concat(destinationLeads);
-      
-      // Update the cache immediately for responsiveness
+      // Update the cache immediately for better UX
       queryClient.setQueryData(["/api/leads"], finalLeads);
       
       // Call API to update the lead status
       try {
-        await updateLeadStatus(movedLead.id, destination.droppableId);
+        // Make the API call to update the lead's status on the server
+        await updateLeadMutation.mutateAsync({ 
+          id: movedLead.id, 
+          leadData: { status: destination.droppableId } 
+        });
+        
+        // After the API call succeeds, refresh the full leads list to ensure consistency
+        await queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+        
+        return Promise.resolve();
       } catch (error) {
         console.error("Error moving lead between columns:", error);
-        // Revert the cache on error
+        // Revert the cache on error and show a notification
         queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+        
+        toast({
+          title: "Error",
+          description: "Failed to move lead. Please try again.",
+          variant: "destructive",
+        });
+        
+        return Promise.reject(error);
       }
     }
   };
