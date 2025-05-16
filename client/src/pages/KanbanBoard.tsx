@@ -13,13 +13,16 @@ export default function KanbanBoard() {
   const { stages, isLoading: stagesLoading } = useStages();
   const [showNewLeadDialog, setShowNewLeadDialog] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [searchResults, setSearchResults] = useState<Lead[] | null>(null);
 
   const isLoading = leadsLoading || stagesLoading;
 
-  // Group leads by status
+  // Group leads by status (filtered by search results if available)
+  const displayLeads = searchResults || leads;
+  
   const leadsByStatus = isLoading 
     ? {}
-    : leads.reduce((acc, lead) => {
+    : displayLeads.reduce((acc, lead) => {
         if (!acc[lead.status]) {
           acc[lead.status] = [];
         }
@@ -44,6 +47,11 @@ export default function KanbanBoard() {
   const handleViewLead = (lead: Lead) => {
     setSelectedLead(lead);
   };
+  
+  // Handler for search results
+  const handleSearch = (results: Lead[] | null) => {
+    setSearchResults(results);
+  };
 
   if (isLoading) {
     return (
@@ -58,10 +66,20 @@ export default function KanbanBoard() {
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-100">
-      <Header onAddLead={handleAddLead} />
+      <Header 
+        onAddLead={handleAddLead} 
+        onSearch={handleSearch}
+      />
       
       <DragDropContext onDragEnd={handleDragEnd}>
         <main className="pt-6 flex-grow overflow-hidden">
+          {searchResults && (
+            <div className="mx-4 mb-2 p-2 bg-blue-50 rounded-md flex items-center justify-between">
+              <span className="text-sm text-blue-700">
+                Showing {searchResults.length} search results
+              </span>
+            </div>
+          )}
           <div className="flex space-x-4 overflow-x-auto pb-6 px-4 pt-2 min-h-[calc(100vh-80px)]">
             {stages.sort((a, b) => a.order - b.order).map(stage => (
               <KanbanColumn 
