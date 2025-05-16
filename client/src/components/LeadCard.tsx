@@ -38,10 +38,10 @@ export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
             ref={provided.innerRef}
             {...provided.draggableProps}
             {...provided.dragHandleProps}
-            className={`bg-white rounded-md shadow p-4 mb-3 border-l-4 cursor-pointer
-              transition duration-200 hover:shadow-md hover:-translate-y-1
+            className={`bg-white rounded-md shadow-md p-4 mb-3 border-l-4 cursor-pointer
+              transition duration-200 hover:shadow-xl hover:-translate-y-1
               ${statusClasses[lead.status as LeadStatusType] || "border-gray-300"}
-              ${snapshot.isDragging ? "opacity-80 shadow-lg" : "opacity-100"}`}
+              ${snapshot.isDragging ? "opacity-80 shadow-xl" : "opacity-100"}`}
             onClick={handleCardClick}
             style={provided.draggableProps.style}
           >
