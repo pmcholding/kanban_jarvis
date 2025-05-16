@@ -7,6 +7,8 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import KanbanBoard from "@/pages/KanbanBoard";
 import { LeadProvider } from "./contexts/LeadContext";
+import { StageProvider } from "./contexts/StageContext";
+import StagesManager from "@/pages/StagesManager";
 
 function Router() {
   return (
@@ -22,12 +24,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <LeadProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </LeadProvider>
+      <StageProvider>
+        <LeadProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </LeadProvider>
+      </StageProvider>
     </QueryClientProvider>
   );
 }

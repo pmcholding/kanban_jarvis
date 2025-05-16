@@ -286,6 +286,10 @@ export class MemStorage implements IStorage {
     const stage: Stage = {
       ...stageData,
       id,
+      name: stageData.name,
+      color: stageData.color || "#4285F4",
+      description: stageData.description || null,
+      order: stageData.order,
       created_at: now,
       updated_at: now
     };

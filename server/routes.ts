@@ -1,7 +1,14 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertLeadSchema, updateLeadSchema, chatwootWebhookSchema, LeadStatus } from "@shared/schema";
+import { 
+  insertLeadSchema, 
+  updateLeadSchema, 
+  insertStageSchema,
+  updateStageSchema,
+  chatwootWebhookSchema, 
+  LeadStatus 
+} from "@shared/schema";
 import { ZodError } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -133,6 +140,118 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error processing webhook:", error);
       return res.status(500).json({ message: "Failed to process webhook" });
+    }
+  });
+
+  // STAGES ENDPOINTS
+  
+  // Get all stages
+  app.get("/api/stages", async (req: Request, res: Response) => {
+    try {
+      const stages = await storage.getAllStages();
+      return res.json(stages);
+    } catch (error) {
+      console.error("Error fetching stages:", error);
+      return res.status(500).json({ message: "Failed to fetch stages" });
+    }
+  });
+
+  // Get a single stage by ID
+  app.get("/api/stages/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid stage ID" });
+      }
+
+      const stage = await storage.getStage(id);
+      if (!stage) {
+        return res.status(404).json({ message: "Stage not found" });
+      }
+
+      return res.json(stage);
+    } catch (error) {
+      console.error("Error fetching stage:", error);
+      return res.status(500).json({ message: "Failed to fetch stage" });
+    }
+  });
+
+  // Create a new stage
+  app.post("/api/stages", async (req: Request, res: Response) => {
+    try {
+      const stageData = insertStageSchema.parse(req.body);
+      const newStage = await storage.createStage(stageData);
+      return res.status(201).json(newStage);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Invalid stage data", errors: error.format() });
+      }
+      console.error("Error creating stage:", error);
+      return res.status(500).json({ message: "Failed to create stage" });
+    }
+  });
+
+  // Update a stage
+  app.patch("/api/stages/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid stage ID" });
+      }
+
+      const stageData = updateStageSchema.parse(req.body);
+      const updatedStage = await storage.updateStage(id, stageData);
+      
+      if (!updatedStage) {
+        return res.status(404).json({ message: "Stage not found" });
+      }
+
+      return res.json(updatedStage);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: "Invalid stage data", errors: error.format() });
+      }
+      console.error("Error updating stage:", error);
+      return res.status(500).json({ message: "Failed to update stage" });
+    }
+  });
+
+  // Delete a stage
+  app.delete("/api/stages/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid stage ID" });
+      }
+
+      const success = await storage.deleteStage(id);
+      if (!success) {
+        return res.status(400).json({ 
+          message: "Cannot delete stage with leads. Move leads to another stage first." 
+        });
+      }
+
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting stage:", error);
+      return res.status(500).json({ message: "Failed to delete stage" });
+    }
+  });
+
+  // Reorder stages
+  app.post("/api/stages/reorder", async (req: Request, res: Response) => {
+    try {
+      const { stageIds } = req.body;
+      
+      if (!Array.isArray(stageIds)) {
+        return res.status(400).json({ message: "stageIds must be an array of stage IDs" });
+      }
+      
+      const reorderedStages = await storage.reorderStages(stageIds);
+      return res.json(reorderedStages);
+    } catch (error) {
+      console.error("Error reordering stages:", error);
+      return res.status(500).json({ message: "Failed to reorder stages" });
     }
   });
 
