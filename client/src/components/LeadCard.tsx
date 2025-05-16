@@ -78,4 +78,3 @@ export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
     </Draggable>
   );
 }
-}
