@@ -54,6 +54,7 @@ export default function LeadDetailsDialog({
   onOpenChange,
 }: LeadDetailsDialogProps) {
   const { updateLead, deleteLead } = useLeads();
+  const { stages, isLoading: stagesLoading } = useStages();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
@@ -159,10 +160,15 @@ export default function LeadDetailsDialog({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value={LeadStatus.NEW}>New Lead</SelectItem>
-                        <SelectItem value={LeadStatus.CONTACTED}>Contact Initiated</SelectItem>
-                        <SelectItem value={LeadStatus.MEETING}>Meeting Scheduled</SelectItem>
-                        <SelectItem value={LeadStatus.LOST}>Lost Lead</SelectItem>
+                        {stagesLoading ? (
+                          <SelectItem value={LeadStatus.NEW}>Loading...</SelectItem>
+                        ) : (
+                          stages.map(stage => (
+                            <SelectItem key={stage.id} value={stage.name}>
+                              {stage.name}
+                            </SelectItem>
+                          ))
+                        )}
                       </SelectContent>
                     </Select>
                     <FormMessage />
