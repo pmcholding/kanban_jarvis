@@ -34,30 +34,38 @@ export default function KanbanBoard() {
   const handleDragEnd = (result: any) => {
     if (!result.destination) return;
     
-    // Pass the result to the reorderLeads function in the context
+    // Store the current search state and input value
+    const searchInput = document.querySelector('input[placeholder*="Pesquisar"]') as HTMLInputElement;
+    const currentSearchTerm = searchInput?.value?.trim() || '';
+    
+    // Important: Temporarily clear search results for the drag operation
+    // This allows the system to properly manage the full list of leads
+    setSearchResults(null);
+    
+    // Execute the drag operation
     reorderLeads(result)
       .then(() => {
-        // After a successful drag operation with search results, we need to 
-        // refresh the search results to reflect the changes
-        if (searchResults && searchResults.length > 0) {
-          // Refresh the full list first
-          refreshLeads();
-          
-          // Use a small delay to ensure we get fresh data
-          setTimeout(() => {
-            // Re-apply the same search to update positions
-            const searchInput = document.querySelector('input[placeholder*="Pesquisar"]') as HTMLInputElement;
-            if (searchInput && searchInput.value.trim()) {
-              searchLeads(searchInput.value.trim())
-                .then(newResults => {
-                  setSearchResults(newResults);
-                });
-            }
-          }, 300);
+        // After a successful drag operation, check if we need to restore search results
+        if (currentSearchTerm) {
+          // Add a small delay to ensure server-side data is updated
+          setTimeout(async () => {
+            // First force a refresh of all leads from the server
+            await refreshLeads();
+            
+            // Then re-run the search with the same term
+            const freshResults = await searchLeads(currentSearchTerm);
+            setSearchResults(freshResults);
+          }, 500);
         }
       })
       .catch(err => {
         console.error("Error during drag operation:", err);
+        // On error, restore original search if there was one
+        if (currentSearchTerm) {
+          searchLeads(currentSearchTerm).then(results => {
+            setSearchResults(results);
+          });
+        }
       });
   };
 
@@ -99,7 +107,7 @@ export default function KanbanBoard() {
       
       <DragDropContext onDragEnd={handleDragEnd}>
         <main className="pt-6 flex-grow overflow-hidden">
-          {searchResults && (
+          {searchResults && searchResults.length > 0 && (
             <div className="mx-4 mb-2 p-2 bg-blue-50 rounded-md flex items-center justify-between">
               <span className="text-sm text-blue-700">
                 Showing {searchResults.length} search {searchResults.length === 1 ? 'result' : 'results'}
