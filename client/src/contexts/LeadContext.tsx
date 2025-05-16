@@ -19,6 +19,7 @@ type LeadContextType = {
   updateLeadStatus: (id: number, status: string, position?: number) => Promise<Lead>;
   reorderLeads: (result: any) => Promise<void>;
   deleteLead: (id: number) => Promise<void>;
+  searchLeads: (term: string) => Promise<Lead[]>;
   refreshLeads: () => void;
 };
 
@@ -201,6 +202,26 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Search leads
+  const searchLeads = async (term: string): Promise<Lead[]> => {
+    if (!term || term.trim() === '') {
+      return data as Lead[];
+    }
+    
+    try {
+      const searchResults = await leadsApi.search(term);
+      return searchResults;
+    } catch (error) {
+      console.error("Error searching leads:", error);
+      toast({
+        title: "Error",
+        description: "Failed to search leads",
+        variant: "destructive",
+      });
+      throw error;
+    }
+  };
+
   // Refresh leads
   const refreshLeads = () => {
     refetch();
@@ -221,6 +242,7 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         updateLeadStatus,
         reorderLeads,
         deleteLead,
+        searchLeads,
         refreshLeads,
       }}
     >
