@@ -13,6 +13,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/kanban" component={KanbanBoard} />
+      <Route path="/stages" component={StagesManager} />
       <Route component={NotFound} />
     </Switch>
   );
