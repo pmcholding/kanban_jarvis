@@ -114,6 +114,19 @@ export default function LeadDetailsDialog({
         title: "Lead Deleted",
         description: "The lead has been successfully deleted.",
       });
+      
+      // Refresh the list of leads
+      refreshLeads();
+      
+      // Check if we need to update search results as well
+      const searchInput = document.querySelector('input[placeholder*="Pesquisar"]') as HTMLInputElement;
+      if (searchInput && searchInput.value.trim()) {
+        // Re-run the search to update results
+        setTimeout(() => {
+          searchLeads(searchInput.value.trim());
+        }, 300);
+      }
+      
       onOpenChange(false);
     } catch (error) {
       toast({
