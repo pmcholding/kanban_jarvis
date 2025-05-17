@@ -218,9 +218,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // Verificar se já existe um lead com o mesmo telefone ou email
+      const existingLeads = await storage.getAllLeads();
+      const existingLead = existingLeads.find(lead => 
+        (leadData.phone && lead.phone === leadData.phone) || 
+        (leadData.email && lead.email === leadData.email)
+      );
+
+      if (existingLead) {
+        // Atualizar notas do lead existente
+        const updatedLead = await storage.updateLead(existingLead.id, {
+          notes: `${existingLead.notes}\n---\n${leadData.notes}`
+        });
+        console.log("✅ Lead existente atualizado via webhook:", updatedLead);
+        return res.status(200).json({
+          success: true,
+          message: "Lead atualizado com sucesso",
+          lead: updatedLead
+        });
+      }
+
+      // Se não existir, criar novo lead
       console.log("Tentando criar lead com dados extraídos:", leadData);
-      
-      // Criar o lead com os dados extraídos
       const newLead = await storage.createLead(leadData);
       console.log("✅ Novo lead criado via webhook:", newLead);
       
