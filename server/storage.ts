@@ -269,6 +269,47 @@ export class DatabaseStorage implements IStorage {
         )
       );
   }
+  
+  // Encontrar lead por número de telefone
+  async findLeadByPhone(phone: string): Promise<Lead | undefined> {
+    if (!phone) return undefined;
+    
+    // Buscar exact match primeiro
+    const [exactMatch] = await db
+      .select()
+      .from(leads)
+      .where(eq(leads.phone, phone));
+    
+    if (exactMatch) return exactMatch;
+    
+    // Se não encontrou, tenta buscar com LIKE
+    const searchPhones = await db
+      .select()
+      .from(leads)
+      .where(ilike(leads.phone, `%${phone}%`));
+    
+    if (searchPhones.length > 0) return searchPhones[0];
+    
+    return undefined;
+  }
+  
+  // Atualizar notas de um lead existente
+  async appendLeadNotes(id: number, newNote: string): Promise<Lead | undefined> {
+    if (!newNote) return this.getLead(id);
+    
+    // Obter lead atual
+    const lead = await this.getLead(id);
+    if (!lead) return undefined;
+    
+    // Adicionar nova nota com timestamp
+    const timestamp = new Date().toLocaleString('pt-BR');
+    const updatedNotes = lead.notes 
+      ? `${lead.notes}\n\n[${timestamp}] ${newNote}`
+      : `[${timestamp}] ${newNote}`;
+    
+    // Atualizar lead com a nota
+    return this.updateLead(id, { notes: updatedNotes });
+  }
 
   // Stage methods
   async getAllStages(): Promise<Stage[]> {
