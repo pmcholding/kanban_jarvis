@@ -142,12 +142,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email: payload.contact.email || "",
         phone: payload.contact.phone_number || "",
         status: LeadStatus.NEW,
-        chat_url: `https://app.chatwoot.com/app/accounts/1/conversations/${payload.conversation.id}`
+        notes: payload.conversation?.messages?.[0]?.content || "",
+        chat_url: `https://app.chatwoot.com/app/accounts/${payload.account.id}/conversations/${payload.conversation.id}`,
+        position: 0 // Será ajustado automaticamente pelo storage
       };
 
-      // Create a new lead
-      const newLead = await storage.createLead(leadData);
-      return res.status(201).json(newLead);
+      // Criar novo lead apenas se for uma nova conversa
+      if (payload.event === "conversation_created") {
+        const newLead = await storage.createLead(leadData);
+        console.log("Novo lead criado via Chatwoot:", newLead);
+        return res.status(201).json(newLead);
+      }
+
+      return res.status(200).json({ message: "Evento ignorado" });
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: "Invalid webhook data", errors: error.format() });
