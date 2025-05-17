@@ -227,11 +227,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // 1. Verificar por telefone primeiro (mais importante para identificar duplicatas)
       if (leadData.phone) {
         console.log(`Buscando lead existente com telefone: ${leadData.phone}`);
-        const phoneLeads = await storage.searchLeads(leadData.phone);
+        // Usar o método especializado que implementamos para comparar números de telefone
+        existingLead = await storage.findLeadByPhone(leadData.phone);
         
-        if (phoneLeads.length > 0) {
-          existingLead = phoneLeads[0];
-          console.log(`Lead encontrado pelo telefone: ID ${existingLead.id}`);
+        if (existingLead) {
+          console.log(`Lead encontrado pelo telefone: ID ${existingLead.id}, telefone ${existingLead.phone}`);
         }
       }
       

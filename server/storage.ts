@@ -274,23 +274,43 @@ export class DatabaseStorage implements IStorage {
   async findLeadByPhone(phone: string): Promise<Lead | undefined> {
     if (!phone) return undefined;
     
-    // Buscar exact match primeiro
-    const [exactMatch] = await db
-      .select()
-      .from(leads)
-      .where(eq(leads.phone, phone));
+    // Normalizar o número de telefone de entrada (remover formatação)
+    const normalizedPhone = phone.replace(/\D/g, '');
+    if (normalizedPhone.length < 5) return undefined; // Número muito curto, provavelmente inválido
     
+    // Buscar todos os leads para comparação
+    const allLeads = await db.select().from(leads);
+    
+    // 1. Tentar encontrar por correspondência exata
+    const exactMatch = allLeads.find(lead => 
+      lead.phone && lead.phone.replace(/\D/g, '') === normalizedPhone
+    );
     if (exactMatch) return exactMatch;
     
-    // Se não encontrou, tenta buscar com LIKE
-    const searchPhones = await db
-      .select()
-      .from(leads)
-      .where(ilike(leads.phone, `%${phone}%`));
+    // 2. Se não encontrou, comparar os últimos 9 dígitos
+    // Isso ajuda a encontrar números com o mesmo conteúdo mas diferentes códigos de país/região
+    const lastDigits = normalizedPhone.slice(-9); // Pegar os últimos 9 dígitos
     
-    if (searchPhones.length > 0) return searchPhones[0];
+    if (lastDigits.length >= 8) { // Se tiver pelo menos 8 dígitos significativos
+      const matchByLastDigits = allLeads.find(lead => 
+        lead.phone && lead.phone.replace(/\D/g, '').slice(-9).includes(lastDigits)
+      );
+      
+      if (matchByLastDigits) return matchByLastDigits;
+    }
     
-    return undefined;
+    // 3. Se ainda não encontrou, usar uma abordagem mais flexível
+    const partialMatch = allLeads.find(lead => {
+      if (!lead.phone) return false;
+      
+      const leadNormalized = lead.phone.replace(/\D/g, '');
+      
+      // Verificar sobreposição de dígitos (se um número contém o outro)
+      return leadNormalized.includes(normalizedPhone) || 
+             normalizedPhone.includes(leadNormalized);
+    });
+    
+    return partialMatch; // Pode ser undefined se nenhum match foi encontrado
   }
   
   // Atualizar notas de um lead existente
