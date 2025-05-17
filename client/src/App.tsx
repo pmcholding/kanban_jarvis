@@ -8,14 +8,21 @@ import Home from "@/pages/Home";
 import KanbanBoard from "@/pages/KanbanBoard";
 import { LeadProvider } from "./contexts/LeadContext";
 import { StageProvider } from "./contexts/StageContext";
+import { SessionProvider } from "./contexts/SessionContext";
 import StagesManager from "@/pages/StagesManager";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      {/* Rotas padrão sem sessão */}
       <Route path="/kanban" component={KanbanBoard} />
       <Route path="/stages" component={StagesManager} />
+      
+      {/* Rotas com ID de sessão para diferentes empresas */}
+      <Route path="/session/:sessionId/kanban" component={KanbanBoard} />
+      <Route path="/session/:sessionId/stages" component={StagesManager} />
+      
       <Route component={NotFound} />
     </Switch>
   );
@@ -24,14 +31,16 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <StageProvider>
-        <LeadProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-          </TooltipProvider>
-        </LeadProvider>
-      </StageProvider>
+      <SessionProvider>
+        <StageProvider>
+          <LeadProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </LeadProvider>
+        </StageProvider>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }

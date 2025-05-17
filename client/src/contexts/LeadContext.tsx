@@ -10,6 +10,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { leadsApi } from "@/lib/api";
 import { Lead, InsertLead, UpdateLead } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { useSession } from "./SessionContext";
 
 type LeadContextType = {
   leads: Lead[];
@@ -29,15 +30,28 @@ const LeadContext = createContext<LeadContextType | undefined>(undefined);
 export function LeadProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { sessionId } = useSession();
 
-  // Fetch all leads
+  // Fetch all leads - com suporte para sessão
   const {
     data = [],
     isLoading,
     error,
     refetch,
   } = useQuery({
-    queryKey: ["/api/leads"],
+    queryKey: ["/api/leads", sessionId],
+    queryFn: async () => {
+      // Se tiver sessionId, buscar apenas leads daquela sessão
+      const endpoint = sessionId 
+        ? `/api/leads?sessionId=${sessionId}` 
+        : "/api/leads";
+      
+      const response = await fetch(endpoint);
+      if (!response.ok) {
+        throw new Error('Falha ao carregar leads');
+      }
+      return response.json();
+    },
   });
 
   // Create lead mutation
