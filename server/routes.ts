@@ -6,8 +6,10 @@ import {
   updateLeadSchema, 
   insertStageSchema,
   updateStageSchema,
-  chatwootWebhookSchema, 
-  LeadStatus 
+  chatwootWebhookSchema,
+  LeadStatus,
+  InsertLead,
+  Lead
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { handleChatwootWebhook } from "./webhook";
@@ -220,18 +222,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Verificar se já existe um lead com o mesmo telefone ou email
-      const existingLeads = await storage.getAllLeads();
-      const existingLead = existingLeads.find(lead => 
-        (leadData.phone && lead.phone === leadData.phone) || 
-        (leadData.email && lead.email === leadData.email)
-      );
+      let existingLead = null;
+      
+      // 1. Verificar por telefone primeiro (mais importante para identificar duplicatas)
+      if (leadData.phone) {
+        console.log(`Buscando lead existente com telefone: ${leadData.phone}`);
+        const phoneLeads = await storage.searchLeads(leadData.phone);
+        
+        if (phoneLeads.length > 0) {
+          existingLead = phoneLeads[0];
+          console.log(`Lead encontrado pelo telefone: ID ${existingLead.id}`);
+        }
+      }
+      
+      // 2. Se não encontrou por telefone, tenta por email
+      if (!existingLead && leadData.email) {
+        console.log(`Buscando lead existente com email: ${leadData.email}`);
+        const emailLeads = await storage.searchLeads(leadData.email);
+        
+        if (emailLeads.length > 0) {
+          existingLead = emailLeads[0];
+          console.log(`Lead encontrado pelo email: ID ${existingLead.id}`);
+        }
+      }
 
       if (existingLead) {
         // Atualizar notas do lead existente
+        const timestamp = new Date().toLocaleString('pt-BR');
+        const updatedNotes = existingLead.notes
+          ? `${existingLead.notes}\n\n[${timestamp}] ${leadData.notes}`
+          : `[${timestamp}] ${leadData.notes}`;
+          
         const updatedLead = await storage.updateLead(existingLead.id, {
-          notes: `${existingLead.notes}\n---\n${leadData.notes}`
+          notes: updatedNotes
         });
+        
         console.log("✅ Lead existente atualizado via webhook:", updatedLead);
+        
         return res.status(200).json({
           success: true,
           message: "Lead atualizado com sucesso",
