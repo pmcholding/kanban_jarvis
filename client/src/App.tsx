@@ -15,13 +15,14 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      
       {/* Rotas padrão sem sessão */}
       <Route path="/kanban" component={KanbanBoard} />
       <Route path="/stages" component={StagesManager} />
       
-      {/* Rotas com ID de sessão para diferentes empresas */}
-      <Route path="/session/:sessionId/kanban" component={KanbanBoard} />
-      <Route path="/session/:sessionId/stages" component={StagesManager} />
+      {/* Rotas com ID de empresa direto na URL raiz */}
+      <Route path="/:accountId" component={KanbanBoard} />
+      <Route path="/:accountId/stages" component={StagesManager} />
       
       <Route component={NotFound} />
     </Switch>

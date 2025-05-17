@@ -18,22 +18,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all leads
   app.get("/api/leads", async (req: Request, res: Response) => {
     try {
-      // Verificar se existe sessionId na consulta (para filtrar por empresa)
-      const sessionId = req.query.sessionId as string | undefined;
+      // Verificar se existe accountId na consulta (para filtrar por empresa)
+      const accountId = req.query.accountId as string | undefined;
       
-      if (sessionId) {
-        console.log(`Fetching leads for session: ${sessionId}`);
-        // Se tiver sessionId, buscar apenas leads com esta sessão
+      if (accountId) {
+        console.log(`Fetching leads for account ID: ${accountId}`);
+        // Se tiver accountId, buscar apenas leads com esta conta
         const leads = await storage.getAllLeads();
-        // Filtrar por sessão (simulado - em produção seria uma consulta ao banco)
+        // Filtrar por conta (simulado - em produção seria uma consulta ao banco)
         const filteredLeads = leads.filter(lead => {
-          // Verificar se o lead tem notes que contém o sessionId
-          // Este é um método simples para simular a associação
-          return lead.notes?.includes(`[Session: ${sessionId}]`) || false;
+          // Verificar se o lead tem notes que contém o accountId
+          // Este é um método simples para associar leads a contas
+          return lead.notes?.includes(`[Account: ${accountId}]`) || false;
         });
         return res.json(filteredLeads);
       } else {
-        // Caso não tenha sessionId, buscar todos os leads
+        // Caso não tenha accountId, buscar todos os leads
         const leads = await storage.getAllLeads();
         return res.json(leads);
       }
@@ -80,17 +80,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const leadData = insertLeadSchema.parse(req.body);
       
-      // Verificar se existe sessionId na consulta
-      const sessionId = req.query.sessionId as string | undefined;
+      // Verificar se existe accountId na consulta
+      const accountId = req.query.accountId as string | undefined;
       
-      // Se tiver sessionId, adicionar às notas do lead para identificar a qual sessão pertence
-      if (sessionId) {
-        console.log(`Creating lead for session: ${sessionId}`);
-        // Adicionar identificador de sessão às notas
-        const sessionNote = `[Session: ${sessionId}]`;
+      // Se tiver accountId, adicionar às notas do lead para identificar a qual conta pertence
+      if (accountId) {
+        console.log(`Creating lead for account ID: ${accountId}`);
+        // Adicionar identificador de conta às notas
+        const accountNote = `[Account: ${accountId}]`;
         leadData.notes = leadData.notes 
-          ? `${leadData.notes}\n${sessionNote}`
-          : sessionNote;
+          ? `${leadData.notes}\n${accountNote}`
+          : accountNote;
       }
       
       const newLead = await storage.createLead(leadData);

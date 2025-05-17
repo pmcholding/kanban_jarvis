@@ -30,20 +30,20 @@ const LeadContext = createContext<LeadContextType | undefined>(undefined);
 export function LeadProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { sessionId } = useSession();
+  const { accountId } = useSession();
 
-  // Fetch all leads - com suporte para sessão
+  // Fetch all leads - com suporte para ID de conta na URL
   const {
     data = [],
     isLoading,
     error,
     refetch,
   } = useQuery({
-    queryKey: ["/api/leads", sessionId],
+    queryKey: ["/api/leads", accountId],
     queryFn: async () => {
-      // Se tiver sessionId, buscar apenas leads daquela sessão
-      const endpoint = sessionId 
-        ? `/api/leads?sessionId=${sessionId}` 
+      // Se tiver accountId, buscar apenas leads daquela conta
+      const endpoint = accountId 
+        ? `/api/leads?accountId=${accountId}` 
         : "/api/leads";
       
       const response = await fetch(endpoint);
@@ -57,32 +57,32 @@ export function LeadProvider({ children }: { children: ReactNode }) {
   // Create lead mutation
   const createLeadMutation = useMutation({
     mutationFn: async (leadData: InsertLead) => {
-      // Adicionar sessionId se disponível
-      const endpoint = sessionId 
-        ? `/api/leads?sessionId=${sessionId}` 
+      // Adicionar accountId se disponível
+      const endpoint = accountId 
+        ? `/api/leads?accountId=${accountId}` 
         : "/api/leads";
         
       const res = await apiRequest("POST", endpoint, leadData);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leads", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leads", accountId] });
     },
   });
 
   // Update lead mutation
   const updateLeadMutation = useMutation({
     mutationFn: async ({ id, leadData }: { id: number; leadData: UpdateLead }) => {
-      // Adicionar sessionId se disponível
-      const endpoint = sessionId 
-        ? `/api/leads/${id}?sessionId=${sessionId}` 
+      // Adicionar accountId se disponível
+      const endpoint = accountId 
+        ? `/api/leads/${id}?accountId=${accountId}` 
         : `/api/leads/${id}`;
         
       const res = await apiRequest("PATCH", endpoint, leadData);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leads", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leads", accountId] });
       toast({
         title: "Lead atualizado com sucesso!",
         description: "As informações foram atualizadas.",

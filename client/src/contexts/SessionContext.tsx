@@ -2,41 +2,53 @@ import React, { createContext, useContext, ReactNode, useState, useEffect } from
 import { useLocation } from 'wouter';
 
 type SessionContextType = {
-  sessionId: string | null;
-  setSessionId: (id: string | null) => void;
-  getSessionPath: (path: string) => string;
+  accountId: string | null;
+  setAccountId: (id: string | null) => void;
+  isAccountRoute: () => boolean;
+  getAccountPath: (path: string) => string;
 };
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [location] = useLocation();
 
-  // Extrair sessionId da URL se existir
+  // Extrair accountId da URL se existir
   useEffect(() => {
-    const sessionMatch = location.match(/\/session\/([^\/]+)/);
-    if (sessionMatch && sessionMatch[1]) {
-      setSessionId(sessionMatch[1]);
-    } else if (!location.includes('/session/')) {
-      setSessionId(null);
+    // Verificar se estamos em uma rota com accountId, como /1 ou /2
+    const accountMatch = location.match(/^\/(\d+)(?:\/|$)/);
+    if (accountMatch && accountMatch[1]) {
+      setAccountId(accountMatch[1]);
+    } else if (/^\/kanban|^\/stages|^\/$/.test(location)) {
+      // Estamos em uma rota padrão sem accountId
+      setAccountId(null);
     }
   }, [location]);
 
-  // Função para gerar URLs com sessionId quando necessário
-  const getSessionPath = (path: string): string => {
-    if (!sessionId) return path;
+  // Verificar se estamos em uma rota de conta específica
+  const isAccountRoute = (): boolean => {
+    return accountId !== null;
+  };
 
+  // Função para gerar URLs com accountId
+  const getAccountPath = (path: string): string => {
+    if (!accountId) return path;
+
+    // Se o path é vazio ou /, usar apenas o accountId
+    if (!path || path === '/') return `/${accountId}`;
+    
     // Se o caminho já começa com /, remover para evitar duplicação
     const normalizedPath = path.startsWith('/') ? path.substring(1) : path;
     
-    return `/session/${sessionId}/${normalizedPath}`;
+    return `/${accountId}/${normalizedPath}`;
   };
 
   const value = {
-    sessionId,
-    setSessionId,
-    getSessionPath
+    accountId,
+    setAccountId,
+    isAccountRoute,
+    getAccountPath
   };
 
   return (

@@ -6,25 +6,25 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 
 // Lista de empresas (normalmente viria de uma API)
 const companies = [
-  { id: "empresa1", name: "Empresa 1" },
-  { id: "empresa2", name: "Empresa 2" },
-  { id: "empresa3", name: "Empresa 3" },
+  { id: "1", name: "Empresa 1" },
+  { id: "2", name: "Empresa 2" },
+  { id: "3", name: "Empresa 3" },
 ];
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const { setSessionId, getSessionPath } = useSession();
+  const { setAccountId } = useSession();
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
 
-  // Função para navegar para o kanban com a empresa selecionada
-  const navigateToKanban = (companyId?: string) => {
-    if (companyId) {
-      // Se uma empresa foi selecionada, usar o ID dela como sessionId
-      setSessionId(companyId);
-      setLocation(getSessionPath("/kanban"));
+  // Função para navegar para o kanban com o ID da empresa diretamente na URL
+  const navigateToKanban = (accountId?: string) => {
+    if (accountId) {
+      // Navegar diretamente para a URL com ID da empresa (ex: /1, /2, etc)
+      setAccountId(accountId);
+      setLocation(`/${accountId}`);
     } else {
-      // Se nenhuma empresa foi selecionada, acessar sem sessão
-      setSessionId(null);
+      // Acessar o kanban geral sem ID de empresa na URL
+      setAccountId(null);
       setLocation("/kanban");
     }
   };
@@ -47,11 +47,14 @@ export default function Home() {
           >
             <CardHeader>
               <CardTitle>{company.name}</CardTitle>
-              <CardDescription>Gerenciar leads para {company.name}</CardDescription>
+              <CardDescription>ID: {company.id}</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-gray-500">
                 Acesse o quadro Kanban exclusivo para esta empresa.
+              </p>
+              <p className="text-xs text-blue-600 mt-2">
+                URL: {window.location.origin}/{company.id}
               </p>
             </CardContent>
             <CardFooter>
@@ -71,8 +74,8 @@ export default function Home() {
         {/* Opção para acessar sem selecionar empresa */}
         <Card className="cursor-pointer transition-all hover:shadow-lg border-dashed">
           <CardHeader>
-            <CardTitle>Sem Filtro</CardTitle>
-            <CardDescription>Ver todos os leads</CardDescription>
+            <CardTitle>Visualizar Tudo</CardTitle>
+            <CardDescription>Todos os leads (sem filtro)</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-gray-500">
@@ -85,7 +88,7 @@ export default function Home() {
               className="w-full"
               onClick={() => navigateToKanban()}
             >
-              Acessar sem filtro
+              Acessar geral
             </Button>
           </CardFooter>
         </Card>
