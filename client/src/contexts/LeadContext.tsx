@@ -57,22 +57,43 @@ export function LeadProvider({ children }: { children: ReactNode }) {
   // Create lead mutation
   const createLeadMutation = useMutation({
     mutationFn: async (leadData: InsertLead) => {
-      const res = await apiRequest("POST", "/api/leads", leadData);
+      // Adicionar sessionId se disponível
+      const endpoint = sessionId 
+        ? `/api/leads?sessionId=${sessionId}` 
+        : "/api/leads";
+        
+      const res = await apiRequest("POST", endpoint, leadData);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leads", sessionId] });
     },
   });
 
   // Update lead mutation
   const updateLeadMutation = useMutation({
     mutationFn: async ({ id, leadData }: { id: number; leadData: UpdateLead }) => {
-      const res = await apiRequest("PATCH", `/api/leads/${id}`, leadData);
+      // Adicionar sessionId se disponível
+      const endpoint = sessionId 
+        ? `/api/leads/${id}?sessionId=${sessionId}` 
+        : `/api/leads/${id}`;
+        
+      const res = await apiRequest("PATCH", endpoint, leadData);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leads", sessionId] });
+      toast({
+        title: "Lead atualizado com sucesso!",
+        description: "As informações foram atualizadas.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro ao atualizar lead",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 

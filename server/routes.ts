@@ -18,8 +18,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all leads
   app.get("/api/leads", async (req: Request, res: Response) => {
     try {
-      const leads = await storage.getAllLeads();
-      return res.json(leads);
+      // Verificar se existe sessionId na consulta (para filtrar por empresa)
+      const sessionId = req.query.sessionId as string | undefined;
+      
+      if (sessionId) {
+        console.log(`Fetching leads for session: ${sessionId}`);
+        // Se tiver sessionId, buscar apenas leads com esta sessão
+        const leads = await storage.getAllLeads();
+        // Filtrar por sessão (simulado - em produção seria uma consulta ao banco)
+        const filteredLeads = leads.filter(lead => {
+          // Verificar se o lead tem notes que contém o sessionId
+          // Este é um método simples para simular a associação
+          return lead.notes?.includes(`[Session: ${sessionId}]`) || false;
+        });
+        return res.json(filteredLeads);
+      } else {
+        // Caso não tenha sessionId, buscar todos os leads
+        const leads = await storage.getAllLeads();
+        return res.json(leads);
+      }
     } catch (error) {
       console.error("Error fetching leads:", error);
       return res.status(500).json({ message: "Failed to fetch leads" });
@@ -62,6 +79,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/leads", async (req: Request, res: Response) => {
     try {
       const leadData = insertLeadSchema.parse(req.body);
+      
+      // Verificar se existe sessionId na consulta
+      const sessionId = req.query.sessionId as string | undefined;
+      
+      // Se tiver sessionId, adicionar às notas do lead para identificar a qual sessão pertence
+      if (sessionId) {
+        console.log(`Creating lead for session: ${sessionId}`);
+        // Adicionar identificador de sessão às notas
+        const sessionNote = `[Session: ${sessionId}]`;
+        leadData.notes = leadData.notes 
+          ? `${leadData.notes}\n${sessionNote}`
+          : sessionNote;
+      }
+      
       const newLead = await storage.createLead(leadData);
       return res.status(201).json(newLead);
     } catch (error) {
