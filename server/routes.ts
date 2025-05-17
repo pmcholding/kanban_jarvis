@@ -12,7 +12,7 @@ import {
   Lead
 } from "@shared/schema";
 import { ZodError } from "zod";
-import { chatwootWebhookHandler } from "./chatwootWebhook";
+import { chatwootWebhookHandler } from "./chatwootHandler";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Get all leads
