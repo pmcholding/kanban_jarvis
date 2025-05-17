@@ -72,15 +72,27 @@ export const updateLeadSchema = createInsertSchema(leads).omit({
 
 // Create Zod schema for webhook data from Chatwoot
 export const chatwootWebhookSchema = z.object({
+  event: z.string().optional(),
   payload: z.object({
+    event: z.string().optional(),
+    account: z.object({
+      id: z.number(),
+    }).optional(),
     conversation: z.object({
       id: z.number(),
+      messages: z.array(
+        z.object({
+          content: z.string().optional().nullable(),
+        })
+      ).optional().nullable(),
     }),
     contact: z.object({
+      id: z.number().optional(),
       name: z.string().optional().nullable(),
       email: z.string().optional().nullable(),
       phone_number: z.string().optional().nullable(),
     }),
+    meta: z.any().optional(),
   }),
 });
 
