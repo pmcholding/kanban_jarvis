@@ -132,7 +132,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Webhook endpoint for Chatwoot integration
   app.post("/api/webhook/chatwoot", async (req: Request, res: Response) => {
     try {
-      console.log("Webhook recebido do Chatwoot:", JSON.stringify(req.body, null, 2));
+      console.log("\n=== WEBHOOK CHATWOOT ===");
+      console.log("Headers:", JSON.stringify(req.headers, null, 2));
+      console.log("Body:", JSON.stringify(req.body, null, 2));
+      console.log("======================\n");
       
       // Parse and validate the webhook data
       const webhookData = chatwootWebhookSchema.parse(req.body);
