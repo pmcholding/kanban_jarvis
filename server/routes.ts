@@ -12,7 +12,7 @@ import {
   Lead
 } from "@shared/schema";
 import { ZodError } from "zod";
-import { handleChatwootWebhook } from "./chatwootHandler";
+import { chatwootWebhookHandler } from "./chatwootWebhook";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Get all leads
@@ -133,7 +133,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Search route has been moved above the :id route to avoid conflicts
 
   // Webhook endpoint for Chatwoot integration
-  app.post("/api/webhook/chatwoot", handleChatwootWebhook);
+  app.post("/api/webhook/chatwoot", chatwootWebhookHandler);
 
   // STAGES ENDPOINTS
   
