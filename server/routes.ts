@@ -137,83 +137,129 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Body:", JSON.stringify(req.body, null, 2));
       console.log("=================================\n");
       
-      // Parse and validate the webhook data
-      const webhookData = chatwootWebhookSchema.parse(req.body);
-      
-      // Extrair evento principal e payload
-      const event = webhookData.event || webhookData.payload?.event;
-      const { payload } = webhookData;
-      
-      console.log(`Evento Chatwoot: ${event}`);
-      console.log("Dados do webhook validados:", JSON.stringify(payload, null, 2));
-      
-      // Definir um nome padrão se o contato não tiver nome
-      const contactName = payload.contact.name || "Cliente sem nome";
-      
-      // Extract lead information from the webhook payload
-      const leadData = {
-        nome: contactName,
-        email: payload.contact.email || "",
-        phone: payload.contact.phone_number || "",
-        status: LeadStatus.NEW,
-        notes: "",
-        chat_url: `https://app.chatwoot.com/app/accounts/${payload.account?.id || "1"}/conversations/${payload.conversation.id}`,
-        position: 0 // Será ajustado automaticamente pelo storage
-      };
+      // Sempre criar um lead com o que recebemos, independentemente do formato
+      // Vamos tentar extrair as informações de várias maneiras possíveis
 
-      // Criar novo lead para qualquer evento de conversa nova
-      // Como o Chatwoot pode enviar diferentes tipos de eventos, vamos ser mais flexíveis
-      const isNewConversation = event === "conversation_created" || 
-                               event === "conversation.created" ||
-                               event === "first_reply_created" ||
-                               !event; // Se não houver evento, criamos o lead mesmo assim
+      let leadData: InsertLead = {
+        nome: "Cliente do WhatsApp",
+        email: "",
+        phone: "",
+        status: LeadStatus.NEW,
+        notes: "Lead criado automaticamente pelo webhook do Chatwoot",
+        position: 0
+      };
       
-      if (isNewConversation) {
-        console.log("Criando novo lead a partir do webhook...");
-        const newLead = await storage.createLead(leadData);
-        console.log("✅ Novo lead criado via Chatwoot:", newLead);
-        return res.status(201).json(newLead);
+      // Tentar extrair dados do payload, independentemente da estrutura
+      const body = req.body;
+      
+      // 1. Extrair dados se tivermos a estrutura payload > contact
+      if (body.payload?.contact) {
+        const { contact } = body.payload;
+        if (contact.name) leadData.nome = contact.name;
+        if (contact.email) leadData.email = contact.email;
+        if (contact.phone_number) leadData.phone = contact.phone_number;
+        
+        // Tentar extrair o id da conversa para o link do chat
+        if (body.payload.conversation?.id) {
+          const accountId = body.payload.account?.id || "1";
+          const conversationId = body.payload.conversation.id;
+          leadData.chat_url = `https://app.chatwoot.com/app/accounts/${accountId}/conversations/${conversationId}`;
+        }
+        
+        // Extrair notas das mensagens
+        if (body.payload.conversation?.messages?.[0]?.content) {
+          leadData.notes = body.payload.conversation.messages[0].content;
+        }
+      } 
+      // 2. Extrair dados se tivermos a estrutura contact diretamente
+      else if (body.contact) {
+        if (body.contact.name) leadData.nome = body.contact.name;
+        if (body.contact.email) leadData.email = body.contact.email;
+        if (body.contact.phone_number) leadData.phone = body.contact.phone_number;
+        
+        if (body.conversation?.id) {
+          const accountId = body.account?.id || "1";
+          const conversationId = body.conversation.id;
+          leadData.chat_url = `https://app.chatwoot.com/app/accounts/${accountId}/conversations/${conversationId}`;
+        }
+      }
+      // 3. Tentar extrair dados de outros campos possíveis comuns em webhooks
+      else if (body.data) {
+        const data = body.data;
+        if (data.name || data.customer_name || data.sender_name) {
+          leadData.nome = data.name || data.customer_name || data.sender_name;
+        }
+        if (data.email || data.customer_email || data.sender_email) {
+          leadData.email = data.email || data.customer_email || data.sender_email;
+        }
+        if (data.phone || data.phone_number || data.customer_phone) {
+          leadData.phone = data.phone || data.phone_number || data.customer_phone;
+        }
+        if (data.message || data.text || data.content) {
+          leadData.notes = data.message || data.text || data.content;
+        }
+      }
+      // 4. Verificar se há dados no próprio corpo da requisição
+      else {
+        if (body.name) leadData.nome = body.name;
+        if (body.email) leadData.email = body.email;
+        if (body.phone || body.phone_number) leadData.phone = body.phone || body.phone_number;
+        if (body.message || body.text || body.content) {
+          leadData.notes = body.message || body.text || body.content;
+        }
+      }
+      
+      // Extrair número de telefone do WhatsApp dos cabeçalhos ou corpo se disponível
+      // O WhatsApp geralmente envia o número no formato internacional
+      if (req.headers['x-wa-id'] || body.wa_id || body.sender_id || body.from) {
+        const waId = req.headers['x-wa-id'] || body.wa_id || body.sender_id || body.from;
+        if (waId && typeof waId === 'string' && !leadData.phone) {
+          leadData.phone = waId;
+        }
       }
 
-      // Se não for um evento de nova conversa, apenas confirmamos o recebimento
-      console.log("Evento Chatwoot ignorado (não é uma nova conversa)");
-      return res.status(200).json({ 
-        message: "Webhook recebido com sucesso, mas não gerou um novo lead",
-        event: event || "unknown"
+      console.log("Tentando criar lead com dados extraídos:", leadData);
+      
+      // Criar o lead com os dados extraídos
+      const newLead = await storage.createLead(leadData);
+      console.log("✅ Novo lead criado via webhook:", newLead);
+      
+      return res.status(201).json({
+        success: true,
+        message: "Lead criado com sucesso a partir do webhook",
+        lead: newLead
       });
+      
     } catch (error) {
       console.error("❌ Erro ao processar webhook do Chatwoot:", error);
       
-      if (error instanceof ZodError) {
-        console.error("Erro de validação Zod:", error.format());
+      // Mesmo em caso de erro, tentar criar um lead com dados mínimos
+      try {
+        const leadData = {
+          nome: "Cliente (webhook falhou)",
+          status: LeadStatus.NEW,
+          notes: "Lead criado após falha no processamento do webhook",
+          position: 0
+        };
         
-        // Mesmo com erro de validação, tentamos criar um lead com o máximo de informações possíveis
-        try {
-          const body = req.body;
-          const payload = body.payload || body;
-          const contact = payload?.contact || {};
-          
-          // Tentar extrair dados mesmo com formato inválido
-          const fallbackLeadData = {
-            nome: contact.name || "Cliente (webhook)",
-            email: contact.email || "",
-            phone: contact.phone_number || "",
-            status: LeadStatus.NEW,
-            notes: "Lead criado a partir de webhook com formato não reconhecido",
-            position: 0
-          };
-          
-          const newLead = await storage.createLead(fallbackLeadData);
-          console.log("✅ Novo lead criado apesar do erro de validação:", newLead);
-          return res.status(201).json(newLead);
-        } catch (secondError) {
-          console.error("Tentativa de criar lead com dados parciais falhou:", secondError);
-        }
+        const newLead = await storage.createLead(leadData);
+        console.log("✅ Lead de emergência criado após erro:", newLead);
         
-        return res.status(400).json({ message: "Formato de webhook não reconhecido" });
+        return res.status(201).json({
+          success: true,
+          message: "Lead criado apesar de erros no webhook",
+          lead: newLead,
+          error: "Houve um erro ao processar o webhook, mas o lead foi criado"
+        });
+      } catch (secondError) {
+        console.error("Falha total ao criar lead de emergência:", secondError);
       }
       
-      return res.status(500).json({ message: "Erro ao processar webhook do Chatwoot" });
+      // Não queremos que o Chatwoot receba erros, pois pode parar de enviar webhooks
+      return res.status(200).json({ 
+        success: false,
+        message: "Webhook recebido, mas houve um erro ao processar"
+      });
     }
   });
 
