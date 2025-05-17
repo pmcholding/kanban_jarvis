@@ -1,8 +1,8 @@
-const fetch = require('node-fetch');
+import fetch from 'node-fetch';
 
 async function testWebhook() {
   try {
-    const response = await fetch('https://kanbanjarvis.replit.dev/api/webhook/chatwoot', {
+    const response = await fetch('http://localhost:5000/api/webhook/chatwoot', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
