@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { db } from "./db";
 import { 
   insertLeadSchema, 
   updateLeadSchema, 
@@ -9,12 +10,85 @@ import {
   chatwootWebhookSchema,
   LeadStatus,
   InsertLead,
-  Lead
+  Lead,
+  insertUserSchema,
+  users
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { chatwootWebhookHandler } from "./chatwootWebhook";
+import { 
+  hashPassword, 
+  verifyPassword, 
+  generateToken, 
+  isAuthenticated,
+  createDefaultAdminIfNeeded
+} from "./auth";
+import { eq } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Criar usuário admin padrão se necessário
+  await createDefaultAdminIfNeeded();
+  
+  // Rotas de autenticação
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ message: "Usuário e senha são obrigatórios" });
+      }
+      
+      // Buscar usuário no banco de dados
+      const [user] = await db.select().from(users).where(eq(users.username, username));
+      
+      if (!user) {
+        return res.status(401).json({ message: "Usuário não encontrado" });
+      }
+      
+      // Verificar senha
+      const passwordValid = await verifyPassword(password, user.password);
+      
+      if (!passwordValid) {
+        return res.status(401).json({ message: "Senha incorreta" });
+      }
+      
+      // Gerar token JWT
+      const token = generateToken(user);
+      
+      return res.status(200).json({
+        message: "Autenticação realizada com sucesso",
+        token,
+        user: {
+          id: user.id,
+          username: user.username
+        }
+      });
+    } catch (error) {
+      console.error("Erro ao fazer login:", error);
+      return res.status(500).json({ message: "Erro ao processar login" });
+    }
+  });
+  
+  // Rota para verificar se o usuário está autenticado
+  app.get("/api/auth/me", isAuthenticated, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user.id;
+      
+      const [user] = await db.select({
+        id: users.id,
+        username: users.username
+      }).from(users).where(eq(users.id, userId));
+      
+      if (!user) {
+        return res.status(404).json({ message: "Usuário não encontrado" });
+      }
+      
+      return res.status(200).json({ user });
+    } catch (error) {
+      console.error("Erro ao buscar usuário:", error);
+      return res.status(500).json({ message: "Erro ao buscar informações do usuário" });
+    }
+  });
   // Get all leads
   app.get("/api/leads", async (req: Request, res: Response) => {
     try {
