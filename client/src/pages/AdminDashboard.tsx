@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "wouter";
+import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { z } from "zod";
@@ -45,7 +45,7 @@ type CompanyFormValues = z.infer<typeof companySchema>;
 
 export default function AdminDashboard() {
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const [_, navigate] = useLocation();
   const queryClient = useQueryClient();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -72,12 +72,15 @@ export default function AdminDashboard() {
     queryKey: ["/api/companies"],
     queryFn: async () => {
       const token = localStorage.getItem("adminToken");
-      return apiRequest("/api/companies", {
-        method: "GET",
+      const response = await fetch("/api/companies", {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
+      if (!response.ok) {
+        throw new Error("Falha ao buscar empresas");
+      }
+      return response.json();
     },
     enabled: !!localStorage.getItem("adminToken"),
   });
@@ -106,13 +109,20 @@ export default function AdminDashboard() {
   const createCompanyMutation = useMutation({
     mutationFn: async (data: CompanyFormValues) => {
       const token = localStorage.getItem("adminToken");
-      return apiRequest("/api/companies", {
+      const response = await fetch("/api/companies", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
         body: JSON.stringify(data),
       });
+      
+      if (!response.ok) {
+        throw new Error("Falha ao criar empresa");
+      }
+      
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
@@ -136,13 +146,20 @@ export default function AdminDashboard() {
   const updateCompanyMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: CompanyFormValues }) => {
       const token = localStorage.getItem("adminToken");
-      return apiRequest(`/api/companies/${id}`, {
+      const response = await fetch(`/api/companies/${id}`, {
         method: "PATCH",
         headers: {
           Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
         body: JSON.stringify(data),
       });
+      
+      if (!response.ok) {
+        throw new Error("Falha ao atualizar empresa");
+      }
+      
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
@@ -167,12 +184,18 @@ export default function AdminDashboard() {
   const deleteCompanyMutation = useMutation({
     mutationFn: async (id: number) => {
       const token = localStorage.getItem("adminToken");
-      return apiRequest(`/api/companies/${id}`, {
+      const response = await fetch(`/api/companies/${id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
+      
+      if (!response.ok) {
+        throw new Error("Falha ao excluir empresa");
+      }
+      
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
@@ -335,7 +358,7 @@ export default function AdminDashboard() {
             <div className="flex justify-center py-12">
               <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
             </div>
-          ) : companies && companies.length > 0 ? (
+          ) : companies && Array.isArray(companies) && companies.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {companies.map((company: Company) => (
                 <Card key={company.id} className="overflow-hidden">

@@ -36,14 +36,17 @@ export default function AdminLogin() {
   // Função para logar
   const handleLogin = async (values: LoginFormValues) => {
     try {
-      const response = await apiRequest("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify(values),
-      });
+      const response = await apiRequest(
+        "POST",
+        "/api/auth/login",
+        values
+      );
+      
+      const data = await response.json();
       
       // Armazenar o token no localStorage
-      localStorage.setItem("adminToken", response.token);
-      localStorage.setItem("adminData", JSON.stringify(response.admin));
+      localStorage.setItem("adminToken", data.token);
+      localStorage.setItem("adminData", JSON.stringify(data.admin));
       
       // Invalidar queries para forçar recarregamento dos dados
       queryClient.invalidateQueries();
@@ -67,14 +70,17 @@ export default function AdminLogin() {
   // Função para registrar (apenas para o primeiro administrador)
   const handleRegister = async (values: LoginFormValues & { name: string; email: string }) => {
     try {
-      const response = await apiRequest("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify(values),
-      });
+      const response = await apiRequest(
+        "POST",
+        "/api/auth/register",
+        values
+      );
+      
+      const data = await response.json();
       
       // Armazenar o token no localStorage
-      localStorage.setItem("adminToken", response.token);
-      localStorage.setItem("adminData", JSON.stringify(response.admin));
+      localStorage.setItem("adminToken", data.token);
+      localStorage.setItem("adminData", JSON.stringify(data.admin));
       
       // Invalidar queries para forçar recarregamento dos dados
       queryClient.invalidateQueries();
