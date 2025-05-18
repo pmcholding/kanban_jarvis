@@ -50,33 +50,53 @@ export default function KanbanBoard() {
     const searchInput = document.querySelector('input[placeholder*="Pesquisar"]') as HTMLInputElement;
     const currentSearchTerm = searchInput?.value?.trim() || '';
     
-    // Important: Temporarily clear search results for the drag operation
-    // This allows the system to properly manage the full list of leads
-    setSearchResults(null);
+    // Obter a ID do lead que está sendo arrastado
+    const leadId = parseInt(result.draggableId.replace('lead-', ''), 10);
+    
+    // Aplicar uma atualização otimista no próprio componente para UI responsiva
+    if (result.source.droppableId !== result.destination.droppableId) {
+      // Mover entre colunas
+      const newLeads = [...leads];
+      const leadIndex = newLeads.findIndex(lead => lead.id === leadId);
+      
+      if (leadIndex !== -1) {
+        // Atualizar o lead com o novo status e posição
+        newLeads[leadIndex] = {
+          ...newLeads[leadIndex],
+          status: result.destination.droppableId,
+          position: result.destination.index
+        };
+      }
+    }
     
     // Execute the drag operation
     reorderLeads(result)
       .then(() => {
-        // After a successful drag operation, check if we need to restore search results
+        // Após o sucesso da operação, restaure a pesquisa se necessário
         if (currentSearchTerm) {
-          // Add a small delay to ensure server-side data is updated
+          // Aguardar um curto período para garantir que os dados do servidor estejam atualizados
           setTimeout(async () => {
-            // First force a refresh of all leads from the server
+            // Recarregar todos os leads do servidor
             await refreshLeads();
             
-            // Then re-run the search with the same term
+            // Re-executar a pesquisa com o mesmo termo
             const freshResults = await searchLeads(currentSearchTerm);
             setSearchResults(freshResults);
-          }, 500);
+          }, 300);
         }
       })
       .catch(err => {
         console.error("Error during drag operation:", err);
-        // On error, restore original search if there was one
+        // Em caso de erro, force um refresh para garantir consistência
+        refreshLeads();
+        
+        // Restaurar resultados da pesquisa original se houver
         if (currentSearchTerm) {
-          searchLeads(currentSearchTerm).then(results => {
-            setSearchResults(results);
-          });
+          setTimeout(() => {
+            searchLeads(currentSearchTerm).then(results => {
+              setSearchResults(results);
+            });
+          }, 300);
         }
       });
   };

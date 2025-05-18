@@ -100,10 +100,14 @@ export function LeadProvider({ children }: { children: ReactNode }) {
   // Delete lead mutation
   const deleteLeadMutation = useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("DELETE", `/api/leads/${id}`);
+      // Adicionar accountId se disponível
+      const endpoint = accountId 
+        ? `/api/leads/${id}?accountId=${accountId}` 
+        : `/api/leads/${id}`;
+      await apiRequest("DELETE", endpoint);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leads", accountId] });
     },
   });
 
@@ -183,8 +187,8 @@ export function LeadProvider({ children }: { children: ReactNode }) {
     const leadId = parseInt(draggableId.replace('lead-', ''), 10);
     
     try {
-      // Get all leads data
-      const currentLeads = queryClient.getQueryData<Lead[]>(["/api/leads"]) || [];
+      // Obter os leads atuais com o accountId correto
+      const currentLeads = queryClient.getQueryData<Lead[]>(["/api/leads", accountId]) || [];
       const allLeads = [...currentLeads];
       
       // Find the lead being moved
@@ -232,18 +236,24 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         ];
         
         // 7. Atualizar o cache imediatamente para responsividade
-        queryClient.setQueryData(["/api/leads"], finalLeads);
+        // Usando a chave correta com accountId
+        queryClient.setQueryData(["/api/leads", accountId], finalLeads);
         
-        // DEPOIS: Persistir as mudanças no servidor
-        const updateResult = await updateLeadMutation.mutateAsync({ 
-          id: leadId, 
-          leadData: { 
-            status: destination.droppableId,
-            position: destination.index 
-          } 
+        // DEPOIS: Persistir as mudanças no servidor com o accountId
+        // Construir o endpoint correto baseado no accountId
+        const endpoint = accountId 
+          ? `/api/leads/${leadId}?accountId=${accountId}` 
+          : `/api/leads/${leadId}`;
+          
+        const updateResult = await apiRequest("PATCH", endpoint, { 
+          status: destination.droppableId,
+          position: destination.index 
         });
         
-        console.log(`Successfully moved lead ${leadId} to ${destination.droppableId} at position ${destination.index}`, updateResult);
+        // Atualizar novamente o cache com os dados do servidor para garantir consistência
+        queryClient.invalidateQueries({ queryKey: ["/api/leads", accountId] });
+        
+        console.log(`Successfully moved lead ${leadId} to ${destination.droppableId} at position ${destination.index}`);
       } 
       // Reordering within the same column - update position only
       else {
@@ -276,20 +286,27 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         ];
         
         // 6. Atualizar o cache imediatamente para responsividade
-        queryClient.setQueryData(["/api/leads"], newLeads);
+        // Usando a chave correta com accountId
+        queryClient.setQueryData(["/api/leads", accountId], newLeads);
         
-        // DEPOIS: Persistir a mudança no servidor
-        const updateResult = await updateLeadMutation.mutateAsync({ 
-          id: leadId, 
-          leadData: { position: destination.index } 
+        // DEPOIS: Persistir a mudança no servidor com o accountId correto
+        const endpoint = accountId 
+          ? `/api/leads/${leadId}?accountId=${accountId}` 
+          : `/api/leads/${leadId}`;
+          
+        const updateResult = await apiRequest("PATCH", endpoint, { 
+          position: destination.index 
         });
         
-        console.log(`Successfully reordered lead ${leadId} to position ${destination.index}`, updateResult);
+        // Atualizar novamente o cache com os dados do servidor para garantir consistência
+        queryClient.invalidateQueries({ queryKey: ["/api/leads", accountId] });
+        
+        console.log(`Successfully reordered lead ${leadId} to position ${destination.index}`);
       }
     } catch (error) {
       console.error("Error reordering lead:", error);
       // Refresh data from the server in case of error
-      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leads", accountId] });
       throw error; // Rethrow to let calling code know there was an error
     }
   };

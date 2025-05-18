@@ -1,6 +1,7 @@
 import { Droppable } from "react-beautiful-dnd";
 import { Lead } from "@shared/schema";
 import LeadCard from "./LeadCard";
+import { useEffect, useRef, useState } from "react";
 
 interface KanbanColumnProps {
   title: string;
@@ -17,9 +18,37 @@ export default function KanbanColumn({
   color,
   onLeadClick 
 }: KanbanColumnProps) {
+  // Estado para preservar os leads ordenados dentro deste componente
+  const [stableLeads, setStableLeads] = useState<Lead[]>([]);
+  // Referência para o último conjunto de leads recebido
+  const previousLeadsRef = useRef<Lead[]>([]);
+  
+  // Atualizar o estado local quando os leads mudam
+  useEffect(() => {
+    // Verificar se os leads realmente mudaram (comparação superficial por IDs)
+    const prevIds = new Set(previousLeadsRef.current.map(lead => lead.id));
+    const currentIds = new Set(unsortedLeads.map(lead => lead.id));
+    
+    // Se o número de leads mudou ou qualquer ID foi alterado, atualize
+    const shouldUpdate = prevIds.size !== currentIds.size || 
+      unsortedLeads.some(lead => !prevIds.has(lead.id)) ||
+      previousLeadsRef.current.some(lead => !currentIds.has(lead.id));
+    
+    if (shouldUpdate) {
+      // Ordenar leads por posição
+      const sortedLeads = [...unsortedLeads].sort((a, b) => {
+        const posA = a.position !== null && a.position !== undefined ? a.position : 0;
+        const posB = b.position !== null && b.position !== undefined ? b.position : 0;
+        return posA - posB;
+      });
+      
+      setStableLeads(sortedLeads);
+      previousLeadsRef.current = sortedLeads;
+    }
+  }, [unsortedLeads]);
   
   // Ordenar leads por posição antes de renderizar
-  const leads = [...unsortedLeads].sort((a, b) => {
+  const leads = stableLeads.length > 0 ? stableLeads : [...unsortedLeads].sort((a, b) => {
     const posA = a.position !== null && a.position !== undefined ? a.position : 0;
     const posB = b.position !== null && b.position !== undefined ? b.position : 0;
     return posA - posB;
