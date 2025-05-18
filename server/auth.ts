@@ -1,13 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import * as bcrypt from 'bcryptjs';
-import * as jwt from 'jsonwebtoken';
 import { db } from './db';
 import { users, User } from '@shared/schema';
 import { eq } from 'drizzle-orm';
-
-// Para um sistema de produção real, use uma variável de ambiente
-const JWT_SECRET = process.env.JWT_SECRET || 'kanban-jarvis-secret-key';
-const TOKEN_EXPIRY = '24h';
+import { generateToken, verifyToken } from './jwtUtil';
 
 // Hash da senha antes de salvar no banco
 export async function hashPassword(password: string): Promise<string> {
@@ -20,15 +16,8 @@ export async function verifyPassword(password: string, hashedPassword: string): 
   return bcrypt.compare(password, hashedPassword);
 }
 
-// Gerar token JWT
-export function generateToken(user: User): string {
-  const payload = {
-    id: user.id,
-    username: user.username
-  };
-  
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
-}
+// Re-exportar funções de JWT
+export { generateToken, verifyToken };
 
 // Middleware de autenticação para proteger rotas
 // Extendendo a interface Request para incluir o usuário autenticado
@@ -50,7 +39,7 @@ export function isAuthenticated(req: Request, res: Response, next: NextFunction)
       });
     }
     
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = verifyToken(token);
     req.user = decoded;
     next();
   } catch (error) {
