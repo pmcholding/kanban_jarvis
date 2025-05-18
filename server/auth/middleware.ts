@@ -1,8 +1,7 @@
-import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-import { storage } from '../storage';
+import { Request, Response, NextFunction } from "express";
+import jwt from "jsonwebtoken";
 
-// Declaração para estender o tipo Request do Express
+// Estender o tipo Request para incluir o user
 declare global {
     namespace Express {
         interface Request {
@@ -14,39 +13,23 @@ declare global {
     }
 }
 
-// Chave secreta usada para assinar os tokens (em produção, usar variável de ambiente)
-const JWT_SECRET = process.env.JWT_SECRET || 'sua-chave-secreta-deve-ser-alterada-em-producao';
-
 /**
  * Middleware para verificar o token JWT
  */
 export function authenticateToken(req: Request, res: Response, next: NextFunction) {
-    // Obter o token do cabeçalho Authorization
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
-
+    
     if (!token) {
-        return res.status(401).json({ message: 'Token de autenticação não fornecido' });
+        return res.status(401).json({ message: 'Autenticação necessária' });
     }
-
-    // Verificar o token
-    jwt.verify(token, JWT_SECRET, async (err: any, decoded: any) => {
+    
+    jwt.verify(token, process.env.JWT_SECRET!, (err: any, user: any) => {
         if (err) {
             return res.status(403).json({ message: 'Token inválido ou expirado' });
         }
-
-        // Verificar se o usuário existe no banco
-        const admin = await storage.getAdmin(decoded.id);
-        if (!admin) {
-            return res.status(403).json({ message: 'Usuário não encontrado' });
-        }
-
-        // Adicionar o usuário ao objeto de requisição
-        req.user = {
-            id: decoded.id,
-            username: decoded.username,
-        };
-
+        
+        req.user = user;
         next();
     });
 }
@@ -60,8 +43,8 @@ export function isAdmin(req: Request, res: Response, next: NextFunction) {
         return res.status(401).json({ message: 'Autenticação necessária' });
     }
     
-    // Aqui poderíamos verificar permissões específicas de administrador, se necessário
-    // Por enquanto, apenas verificamos se o usuário foi autenticado
+    // Aqui poderíamos verificar se o usuário tem alguma role específica
+    // Por enquanto, consideramos que qualquer usuário autenticado é admin
     
     next();
 }

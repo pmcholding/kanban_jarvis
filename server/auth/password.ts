@@ -1,5 +1,5 @@
-import * as bcrypt from 'bcryptjs';
-import crypto from 'crypto';
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
 
 /**
  * Gera um hash seguro para a senha
@@ -7,8 +7,8 @@ import crypto from 'crypto';
  * @returns Hash seguro da senha
  */
 export async function hashPassword(password: string): Promise<string> {
-    const saltRounds = 10;
-    return bcrypt.hash(password, saltRounds);
+    const salt = await bcrypt.genSalt(10);
+    return bcrypt.hash(password, salt);
 }
 
 /**
