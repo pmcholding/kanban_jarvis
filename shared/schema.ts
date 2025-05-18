@@ -6,6 +6,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  account_id: integer("account_id").default(1),
 });
 
 // Define possible lead statuses (default values)
@@ -18,6 +19,15 @@ export const LeadStatus = {
 
 export type LeadStatusType = typeof LeadStatus[keyof typeof LeadStatus];
 
+// Companies table - para gerenciar múltiplas empresas
+export const companies = pgTable("companies", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  webhook_token: text("webhook_token").notNull().unique(),
+  created_at: timestamp("created_at").defaultNow(),
+  updated_at: timestamp("updated_at").defaultNow(),
+});
+
 // Define stages table
 export const stages = pgTable("stages", {
   id: serial("id").primaryKey(),
@@ -25,6 +35,7 @@ export const stages = pgTable("stages", {
   description: text("description").default(""),
   color: text("color").notNull().default("#4285F4"),
   order: integer("order").notNull(),
+  account_id: integer("account_id").default(1), // Associação com a empresa
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
@@ -39,6 +50,7 @@ export const leads = pgTable("leads", {
   position: integer("position").default(0), // Adicionando campo para controlar a posição dentro da coluna
   notes: text("notes").default(""),
   chat_url: text("chat_url").default(""),
+  account_id: integer("account_id").default(1), // Associação com a empresa
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
@@ -95,6 +107,25 @@ export const chatwootWebhookSchema = z.object({
     meta: z.any().optional(),
   }),
 });
+
+// Esquemas para empresas
+export const insertCompanySchema = createInsertSchema(companies).omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+  webhook_token: true, // Será gerado automaticamente
+});
+
+export const updateCompanySchema = createInsertSchema(companies).omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+  webhook_token: true, // Não permitir atualizar o token
+});
+
+export type InsertCompany = z.infer<typeof insertCompanySchema>;
+export type UpdateCompany = z.infer<typeof updateCompanySchema>;
+export type Company = typeof companies.$inferSelect;
 
 export type InsertStage = z.infer<typeof insertStageSchema>;
 export type UpdateStage = z.infer<typeof updateStageSchema>;

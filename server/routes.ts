@@ -12,6 +12,7 @@ import {
   InsertLead,
   Lead,
   insertUserSchema,
+  insertCompanySchema,
   users
 } from "@shared/schema";
 import { ZodError } from "zod";
@@ -23,6 +24,15 @@ import {
   isAuthenticated,
   createDefaultAdminIfNeeded
 } from "./auth";
+import { 
+  createCompany, 
+  getAllCompanies, 
+  getCompanyById,
+  updateCompany,
+  deleteCompany,
+  getWebhookUrl,
+  getCompanyAccessUrl
+} from "./companyService";
 import { eq } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -76,7 +86,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const [user] = await db.select({
         id: users.id,
-        username: users.username
+        username: users.username,
+        account_id: users.account_id
       }).from(users).where(eq(users.id, userId));
       
       if (!user) {
@@ -87,6 +98,162 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Erro ao buscar usuário:", error);
       return res.status(500).json({ message: "Erro ao buscar informações do usuário" });
+    }
+  });
+  
+  // ROTAS PARA EMPRESAS (COMPANIES) - Apenas usuários autenticados e admin (account_id=1)
+  
+  // Verificar se o usuário é admin
+  const isAdmin = (req: Request, res: Response, next: NextFunction) => {
+    const accountId = req.user?.account_id;
+    
+    if (accountId !== 1) {
+      return res.status(403).json({ message: "Acesso restrito a administradores" });
+    }
+    
+    next();
+  };
+  
+  // Listar todas as empresas - apenas admin
+  app.get("/api/companies", isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+    try {
+      const companies = await getAllCompanies();
+      
+      // Adicionar URLs de webhook e acesso para cada empresa
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const companiesWithUrls = companies.map(company => ({
+        ...company,
+        webhook_url: getWebhookUrl(company, baseUrl),
+        access_url: getCompanyAccessUrl(company, baseUrl)
+      }));
+      
+      return res.json(companiesWithUrls);
+    } catch (error) {
+      console.error("Erro ao listar empresas:", error);
+      return res.status(500).json({ message: "Erro ao listar empresas" });
+    }
+  });
+  
+  // Criar uma nova empresa - apenas admin
+  app.post("/api/companies", isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+    try {
+      const companyData = insertCompanySchema.parse(req.body);
+      const newCompany = await createCompany(companyData);
+      
+      // Adicionar URLs de webhook e acesso
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const companyWithUrls = {
+        ...newCompany,
+        webhook_url: getWebhookUrl(newCompany, baseUrl),
+        access_url: getCompanyAccessUrl(newCompany, baseUrl)
+      };
+      
+      return res.status(201).json({
+        message: "Empresa criada com sucesso",
+        company: companyWithUrls
+      });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          message: "Dados inválidos", 
+          errors: error.errors 
+        });
+      }
+      
+      console.error("Erro ao criar empresa:", error);
+      return res.status(500).json({ message: "Erro ao criar empresa" });
+    }
+  });
+  
+  // Obter detalhes de uma empresa - apenas admin
+  app.get("/api/companies/:id", isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "ID inválido" });
+      }
+      
+      const company = await getCompanyById(id);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Empresa não encontrada" });
+      }
+      
+      // Adicionar URLs de webhook e acesso
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const companyWithUrls = {
+        ...company,
+        webhook_url: getWebhookUrl(company, baseUrl),
+        access_url: getCompanyAccessUrl(company, baseUrl)
+      };
+      
+      return res.json(companyWithUrls);
+    } catch (error) {
+      console.error("Erro ao buscar empresa:", error);
+      return res.status(500).json({ message: "Erro ao buscar empresa" });
+    }
+  });
+  
+  // Atualizar uma empresa - apenas admin
+  app.patch("/api/companies/:id", isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "ID inválido" });
+      }
+      
+      const company = await getCompanyById(id);
+      
+      if (!company) {
+        return res.status(404).json({ message: "Empresa não encontrada" });
+      }
+      
+      const updatedCompany = await updateCompany(id, req.body);
+      
+      // Adicionar URLs de webhook e acesso
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const companyWithUrls = {
+        ...updatedCompany,
+        webhook_url: getWebhookUrl(updatedCompany!, baseUrl),
+        access_url: getCompanyAccessUrl(updatedCompany!, baseUrl)
+      };
+      
+      return res.json({
+        message: "Empresa atualizada com sucesso",
+        company: companyWithUrls
+      });
+    } catch (error) {
+      console.error("Erro ao atualizar empresa:", error);
+      return res.status(500).json({ message: "Erro ao atualizar empresa" });
+    }
+  });
+  
+  // Deletar uma empresa - apenas admin
+  app.delete("/api/companies/:id", isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "ID inválido" });
+      }
+      
+      // Não permitir deletar a empresa admin (id=1)
+      if (id === 1) {
+        return res.status(403).json({ message: "Não é possível deletar a empresa principal" });
+      }
+      
+      const deleted = await deleteCompany(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Empresa não encontrada ou não pode ser deletada" });
+      }
+      
+      return res.json({ message: "Empresa deletada com sucesso" });
+    } catch (error) {
+      console.error("Erro ao deletar empresa:", error);
+      return res.status(500).json({ message: "Erro ao deletar empresa" });
     }
   });
   // Get all leads
@@ -206,8 +373,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Search route has been moved above the :id route to avoid conflicts
 
-  // Webhook endpoint for Chatwoot integration
+  // Webhook endpoint para empresa padrão (compatibilidade)
   app.post("/api/webhook/chatwoot", chatwootWebhookHandler);
+  
+  // Webhook endpoint com suporte a várias empresas
+  app.post("/api/webhook/chatwoot/:token", async (req: Request, res: Response) => {
+    try {
+      const token = req.params.token;
+      
+      // Buscar a empresa pelo token do webhook
+      const [company] = await db
+        .select()
+        .from(companies)
+        .where(eq(companies.webhook_token, token));
+      
+      if (!company) {
+        console.error(`Webhook inválido: token ${token} não encontrado`);
+        return res.status(404).json({ 
+          success: false, 
+          message: "Webhook inválido: empresa não encontrada" 
+        });
+      }
+      
+      // Adicionar o account_id da empresa no request para uso no handler
+      req.body.account_id = company.id;
+      
+      // Usar o mesmo handler padrão, que agora usará o account_id
+      return chatwootWebhookHandler(req, res);
+    } catch (error) {
+      console.error("Erro ao processar webhook de empresa:", error);
+      return res.status(200).json({ 
+        success: false, 
+        message: "Webhook recebido, mas ocorreu um erro ao processar" 
+      });
+    }
+  });
 
   // STAGES ENDPOINTS
   
