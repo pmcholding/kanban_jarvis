@@ -1,9 +1,14 @@
 import { 
-  users,
+  admins,
+  companies,
   leads, 
   stages,
-  type User,
-  type InsertUser,
+  type Admin,
+  type InsertAdmin,
+  type UpdateAdmin,
+  type Company,
+  type InsertCompany,
+  type UpdateCompany,
   type Lead, 
   type InsertLead, 
   type UpdateLead, 
@@ -16,25 +21,37 @@ import { db } from "./db";
 import { eq, ilike, and, or, desc, asc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: number): Promise<any | undefined>;
-  getUserByUsername(username: string): Promise<any | undefined>;
-  createUser(user: any): Promise<any>;
+  // Métodos relacionados a administradores
+  getAdmin(id: number): Promise<any | undefined>;
+  getAdminByUsername(username: string): Promise<any | undefined>;
+  getAdminByEmail(email: string): Promise<any | undefined>;
+  createAdmin(admin: any): Promise<any>;
+  updateAdmin(id: number, admin: any): Promise<any>;
   
-  // Stage-related methods
-  getAllStages(): Promise<Stage[]>;
+  // Métodos relacionados a empresas
+  getAllCompanies(): Promise<any[]>;
+  getCompany(id: number): Promise<any | undefined>;
+  getCompanyByToken(token: string): Promise<any | undefined>;
+  createCompany(company: any): Promise<any>;
+  updateCompany(id: number, company: any): Promise<any>;
+  deleteCompany(id: number): Promise<boolean>;
+  
+  // Métodos relacionados a estágios
+  getAllStages(companyId?: number): Promise<Stage[]>;
   getStage(id: number): Promise<Stage | undefined>;
   createStage(stage: InsertStage): Promise<Stage>;
   updateStage(id: number, stage: UpdateStage): Promise<Stage | undefined>;
   deleteStage(id: number): Promise<boolean>;
   reorderStages(stageIds: number[]): Promise<Stage[]>;
   
-  // Lead-related methods
-  getAllLeads(): Promise<Lead[]>;
+  // Métodos relacionados a leads
+  getAllLeads(companyId?: number): Promise<Lead[]>;
   getLead(id: number): Promise<Lead | undefined>;
   createLead(lead: InsertLead): Promise<Lead>;
   updateLead(id: number, lead: UpdateLead): Promise<Lead | undefined>;
   deleteLead(id: number): Promise<boolean>;
-  searchLeads(term: string): Promise<Lead[]>;
+  searchLeads(term: string, companyId?: number): Promise<Lead[]>;
+  findLeadByPhone(phone: string, companyId?: number): Promise<Lead | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -154,27 +171,88 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // User methods
-  async getUser(id: number): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user || undefined;
+  // Métodos de administrador
+  async getAdmin(id: number): Promise<Admin | undefined> {
+    const [admin] = await db.select().from(admins).where(eq(admins.id, id));
+    return admin || undefined;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user || undefined;
+  async getAdminByUsername(username: string): Promise<Admin | undefined> {
+    const [admin] = await db.select().from(admins).where(eq(admins.username, username));
+    return admin || undefined;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db
-      .insert(users)
-      .values(insertUser)
+  async getAdminByEmail(email: string): Promise<Admin | undefined> {
+    const [admin] = await db.select().from(admins).where(eq(admins.email, email));
+    return admin || undefined;
+  }
+
+  async createAdmin(insertAdmin: InsertAdmin): Promise<Admin> {
+    const [admin] = await db
+      .insert(admins)
+      .values(insertAdmin)
       .returning();
-    return user;
+    return admin;
   }
 
-  // Lead methods
-  async getAllLeads(): Promise<Lead[]> {
+  async updateAdmin(id: number, updateData: UpdateAdmin): Promise<Admin> {
+    const [admin] = await db
+      .update(admins)
+      .set({ ...updateData, updated_at: new Date() })
+      .where(eq(admins.id, id))
+      .returning();
+    return admin;
+  }
+  
+  // Métodos de empresa
+  async getAllCompanies(): Promise<Company[]> {
+    return db.select().from(companies);
+  }
+
+  async getCompany(id: number): Promise<Company | undefined> {
+    const [company] = await db.select().from(companies).where(eq(companies.id, id));
+    return company;
+  }
+
+  async getCompanyByToken(token: string): Promise<Company | undefined> {
+    const [company] = await db.select().from(companies).where(eq(companies.webhook_token, token));
+    return company;
+  }
+
+  async createCompany(insertCompany: InsertCompany & { webhook_token: string; created_by: number }): Promise<Company> {
+    const [company] = await db
+      .insert(companies)
+      .values(insertCompany)
+      .returning();
+    return company;
+  }
+
+  async updateCompany(id: number, updateData: UpdateCompany): Promise<Company> {
+    const [company] = await db
+      .update(companies)
+      .set({ ...updateData, updated_at: new Date() })
+      .where(eq(companies.id, id))
+      .returning();
+    return company;
+  }
+
+  async deleteCompany(id: number): Promise<boolean> {
+    // Primeiro, excluir todos os leads associados
+    await db.delete(leads).where(eq(leads.company_id, id));
+    
+    // Depois, excluir todos os estágios associados
+    await db.delete(stages).where(eq(stages.company_id, id));
+    
+    // Por fim, excluir a empresa
+    const result = await db.delete(companies).where(eq(companies.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Lead methods - com suporte para filtro por empresa
+  async getAllLeads(companyId?: number): Promise<Lead[]> {
+    if (companyId) {
+      return await db.select().from(leads).where(eq(leads.company_id, companyId));
+    }
     return await db.select().from(leads);
   }
 
@@ -255,9 +333,10 @@ export class DatabaseStorage implements IStorage {
     return !!deleted;
   }
 
-  async searchLeads(term: string): Promise<Lead[]> {
+  async searchLeads(term: string, companyId?: number): Promise<Lead[]> {
     const searchTerm = `%${term}%`;
-    return await db
+    
+    let query = db
       .select()
       .from(leads)
       .where(
@@ -268,10 +347,17 @@ export class DatabaseStorage implements IStorage {
           ilike(leads.notes, searchTerm)
         )
       );
+      
+    // Adicionar filtro por empresa se necessário
+    if (companyId) {
+      query = query.where(eq(leads.company_id, companyId));
+    }
+    
+    return await query;
   }
   
-  // Encontrar lead por número de telefone
-  async findLeadByPhone(phone: string): Promise<Lead | undefined> {
+  // Encontrar lead por número de telefone (com filtro opcional por empresa)
+  async findLeadByPhone(phone: string, companyId?: number): Promise<Lead | undefined> {
     if (!phone) return undefined;
     
     // Normalizar o número de telefone de entrada (remover formatação)
@@ -331,12 +417,16 @@ export class DatabaseStorage implements IStorage {
     return this.updateLead(id, { notes: updatedNotes });
   }
 
-  // Stage methods
-  async getAllStages(): Promise<Stage[]> {
-    return await db
-      .select()
-      .from(stages)
-      .orderBy(asc(stages.order));
+  // Stage methods - com suporte para filtro por empresa
+  async getAllStages(companyId?: number): Promise<Stage[]> {
+    let query = db.select().from(stages);
+    
+    // Adicionar filtro por empresa se necessário
+    if (companyId) {
+      query = query.where(eq(stages.company_id, companyId));
+    }
+    
+    return await query.orderBy(asc(stages.order));
   }
 
   async getStage(id: number): Promise<Stage | undefined> {
