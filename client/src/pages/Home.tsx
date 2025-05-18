@@ -51,11 +51,18 @@ export default function Home() {
               <p className="text-gray-600 dark:text-gray-300 mb-6">
                 Gerencie múltiplas empresas e seus webhooks.
               </p>
-              <Link href="/companies">
-                <Button className="w-full" variant="secondary">
-                  Gerenciar Empresas
-                </Button>
-              </Link>
+              <div className="flex flex-col gap-2 w-full">
+                <Link href="/companies/view">
+                  <Button className="w-full" variant="secondary">
+                    Ver Empresas
+                  </Button>
+                </Link>
+                <Link href="/companies/add">
+                  <Button className="w-full" variant="outline">
+                    Adicionar Empresa
+                  </Button>
+                </Link>
+              </div>
             </div>
           )}
         </div>
