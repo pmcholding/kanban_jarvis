@@ -32,6 +32,9 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
   // Verificar se o usuário é admin (account_id = 1)
   const isAdmin = user?.account_id === 1;
   
+  // Para debug
+  console.log("User info:", user, "isAdmin:", isAdmin);
+  
   // Focus maintenance function to be reused - defining it first to avoid reference errors
   const maintainFocus = useCallback(() => {
     if (searchInputRef.current) {
