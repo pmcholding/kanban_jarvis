@@ -1,23 +1,31 @@
-import { Router } from 'express';
+import { Router } from "express";
 import { 
-  getAllCompanies,
-  getCompany,
-  createCompany,
-  updateCompany,
-  deleteCompany
-} from './companyController';
-import { authenticateToken, isAdmin } from '../auth/middleware';
+  getAllCompanies, 
+  getCompany, 
+  createCompany, 
+  updateCompany, 
+  deleteCompany 
+} from "./companyController";
+import { authenticateToken, isAdmin } from "../auth/middleware";
 
-const companyRouter = Router();
+const router = Router();
 
-// Todas as rotas de empresa são protegidas e exigem autenticação de administrador
-companyRouter.use(authenticateToken, isAdmin);
+// Todas as rotas de empresas exigem autenticação
+router.use(authenticateToken);
 
-// Rotas para gerenciamento de empresas
-companyRouter.get('/', getAllCompanies);
-companyRouter.get('/:id', getCompany);
-companyRouter.post('/', createCompany);
-companyRouter.put('/:id', updateCompany);
-companyRouter.delete('/:id', deleteCompany);
+// Rota para listar todas as empresas
+router.get("/", getAllCompanies);
 
-export default companyRouter;
+// Rota para obter uma empresa específica
+router.get("/:id", getCompany);
+
+// Rota para criar uma nova empresa
+router.post("/", createCompany);
+
+// Rota para atualizar uma empresa
+router.patch("/:id", updateCompany);
+
+// Rota para excluir uma empresa
+router.delete("/:id", deleteCompany);
+
+export default router;
