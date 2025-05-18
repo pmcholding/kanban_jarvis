@@ -12,32 +12,14 @@ import {
   Lead
 } from "@shared/schema";
 import { ZodError } from "zod";
-import { chatwootWebhookHandler } from "./chatwootHandler";
-
-// Importações para o sistema de autenticação e gerenciamento de empresas
-import authRouter from "./auth/routes";
-import companyRouter from "./controllers/companyRoutes";
+import { chatwootWebhookHandler } from "./chatwootWebhook";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Registrar rotas de autenticação e gerenciamento de empresas
-  app.use('/api/auth', authRouter);
-  app.use('/api/companies', companyRouter);
   // Get all leads
   app.get("/api/leads", async (req: Request, res: Response) => {
     try {
-      // Verificar se existe companyId na consulta (para filtrar por empresa)
-      const companyId = req.query.companyId ? parseInt(req.query.companyId as string) : undefined;
-      
-      if (companyId) {
-        console.log(`Fetching leads for company ID: ${companyId}`);
-        // Buscar leads associados a esta empresa
-        const leads = await storage.getAllLeads(companyId);
-        return res.json(leads);
-      } else {
-        // Caso não tenha companyId, buscar todos os leads (comportamento padrão)
-        const leads = await storage.getAllLeads();
-        return res.json(leads);
-      }
+      const leads = await storage.getAllLeads();
+      return res.json(leads);
     } catch (error) {
       console.error("Error fetching leads:", error);
       return res.status(500).json({ message: "Failed to fetch leads" });
@@ -48,10 +30,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/leads/search/:term", async (req: Request, res: Response) => {
     try {
       const { term } = req.params;
-      // Verificar se existe companyId na consulta (para filtrar por empresa)
-      const companyId = req.query.companyId ? parseInt(req.query.companyId as string) : undefined;
-      
-      const leads = await storage.searchLeads(term, companyId);
+      const leads = await storage.searchLeads(term);
       return res.json(leads);
     } catch (error) {
       console.error("Error searching leads:", error);
@@ -83,28 +62,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/leads", async (req: Request, res: Response) => {
     try {
       const leadData = insertLeadSchema.parse(req.body);
-      
-      // Verificar se existe companyId na consulta
-      const companyId = req.query.companyId ? parseInt(req.query.companyId as string) : undefined;
-      
-      // Verificar se a empresa existe, se companyId for fornecido
-      if (companyId) {
-        console.log(`Creating lead for company ID: ${companyId}`);
-        const company = await storage.getCompany(companyId);
-        
-        if (!company) {
-          return res.status(404).json({ message: "Company not found" });
-        }
-        
-        // Adicionar companyId ao leadData
-        leadData.company_id = companyId;
-      } else {
-        // Se não houver companyId, retornar erro
-        return res.status(400).json({ 
-          message: "Company ID is required to create a lead" 
-        });
-      }
-      
       const newLead = await storage.createLead(leadData);
       return res.status(201).json(newLead);
     } catch (error) {
@@ -176,38 +133,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Search route has been moved above the :id route to avoid conflicts
 
   // Webhook endpoint for Chatwoot integration
-  app.post("/api/webhook/chatwoot", async (req: Request, res: Response) => {
-    try {
-      // Obter o token da empresa da query
-      const token = req.query.token as string | undefined;
-      
-      if (!token) {
-        return res.status(400).json({ 
-          success: false, 
-          message: "Company token is required" 
-        });
-      }
-      
-      // Buscar empresa pelo token
-      const company = await storage.getCompanyByToken(token);
-      
-      if (!company) {
-        return res.status(404).json({ 
-          success: false, 
-          message: "Invalid company token" 
-        });
-      }
-      
-      // Passar a companyId para o handler do webhook
-      await chatwootWebhookHandler(req, res, company.id);
-    } catch (error) {
-      console.error("Error processing webhook:", error);
-      return res.status(500).json({ 
-        success: false, 
-        message: "Error processing webhook" 
-      });
-    }
-  });
+  app.post("/api/webhook/chatwoot", chatwootWebhookHandler);
 
   // STAGES ENDPOINTS
   

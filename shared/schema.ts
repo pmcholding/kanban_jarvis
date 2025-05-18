@@ -1,28 +1,11 @@
-import { pgTable, text, serial, integer, boolean, timestamp, foreignKey } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Sistema de Administração
-export const admins = pgTable("admins", {
+export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
-  email: text("email").notNull().unique(),
-  name: text("name").notNull(),
-  created_at: timestamp("created_at").defaultNow(),
-  updated_at: timestamp("updated_at").defaultNow(),
-});
-
-// Empresas gerenciadas pelo administrador
-export const companies = pgTable("companies", {
-  id: serial("id").primaryKey(),
-  name: text("name").notNull(),
-  description: text("description").default(""),
-  webhook_token: text("webhook_token").notNull().unique(), // Token personalizado para o webhook
-  logo_url: text("logo_url").default(""),
-  created_at: timestamp("created_at").defaultNow(),
-  updated_at: timestamp("updated_at").defaultNow(),
-  created_by: integer("created_by").references(() => admins.id), // Admin que criou
 });
 
 // Define possible lead statuses (default values)
@@ -42,7 +25,6 @@ export const stages = pgTable("stages", {
   description: text("description").default(""),
   color: text("color").notNull().default("#4285F4"),
   order: integer("order").notNull(),
-  company_id: integer("company_id").references(() => companies.id).notNull(), // Referência para a empresa
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
@@ -54,50 +36,14 @@ export const leads = pgTable("leads", {
   email: text("email").default(""),
   phone: text("phone").default(""),
   status: text("status").notNull().default(LeadStatus.NEW),
-  position: integer("position").default(0), // Posição dentro da coluna
+  position: integer("position").default(0), // Adicionando campo para controlar a posição dentro da coluna
   notes: text("notes").default(""),
   chat_url: text("chat_url").default(""),
-  company_id: integer("company_id").references(() => companies.id).notNull(), // Referência para a empresa
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
 
-// Esquemas para autenticação e gerenciamento de admin
-export const insertAdminSchema = createInsertSchema(admins).omit({
-  id: true,
-  created_at: true,
-  updated_at: true,
-});
-
-export const updateAdminSchema = createInsertSchema(admins).omit({
-  id: true,
-  password: true,
-  created_at: true, 
-  updated_at: true,
-}).partial();
-
-export const loginSchema = z.object({
-  username: z.string().min(3, "Usuário deve ter pelo menos 3 caracteres"),
-  password: z.string().min(6, "Senha deve ter pelo menos 6 caracteres"),
-});
-
-// Esquemas para empresas
-export const insertCompanySchema = createInsertSchema(companies).omit({
-  id: true,
-  webhook_token: true, // Será gerado automaticamente
-  created_at: true,
-  updated_at: true,
-});
-
-export const updateCompanySchema = createInsertSchema(companies).omit({
-  id: true,
-  webhook_token: true, // Não permitir alteração direta do token
-  created_at: true,
-  updated_at: true,
-  created_by: true,
-}).partial();
-
-// Esquemas para estágios
+// Create Zod schema for stages
 export const insertStageSchema = createInsertSchema(stages).omit({
   id: true,
   created_at: true,
@@ -106,26 +52,25 @@ export const insertStageSchema = createInsertSchema(stages).omit({
 
 export const updateStageSchema = createInsertSchema(stages).omit({
   id: true,
-  company_id: true, // Não permitir mudar a empresa associada
   created_at: true,
   updated_at: true,
 }).partial();
 
-// Esquemas para leads
+// Create Zod schema for leads
 export const insertLeadSchema = createInsertSchema(leads).omit({
   id: true,
   created_at: true,
   updated_at: true,
 });
 
+// Create Zod schema for updating leads
 export const updateLeadSchema = createInsertSchema(leads).omit({
   id: true,
-  company_id: true, // Não permitir mudar a empresa associada
   created_at: true,
   updated_at: true,
 }).partial();
 
-// Esquema para webhook do Chatwoot
+// Create Zod schema for webhook data from Chatwoot
 export const chatwootWebhookSchema = z.object({
   event: z.string().optional(),
   payload: z.object({
@@ -151,22 +96,18 @@ export const chatwootWebhookSchema = z.object({
   }),
 });
 
-// Export dos tipos
-export type Admin = typeof admins.$inferSelect;
-export type InsertAdmin = z.infer<typeof insertAdminSchema>;
-export type UpdateAdmin = z.infer<typeof updateAdminSchema>;
-export type LoginCredentials = z.infer<typeof loginSchema>;
-
-export type Company = typeof companies.$inferSelect;
-export type InsertCompany = z.infer<typeof insertCompanySchema>;
-export type UpdateCompany = z.infer<typeof updateCompanySchema>;
-
-export type Stage = typeof stages.$inferSelect;
 export type InsertStage = z.infer<typeof insertStageSchema>;
 export type UpdateStage = z.infer<typeof updateStageSchema>;
+export type Stage = typeof stages.$inferSelect;
 
-export type Lead = typeof leads.$inferSelect;
 export type InsertLead = z.infer<typeof insertLeadSchema>;
 export type UpdateLead = z.infer<typeof updateLeadSchema>;
-
+export type Lead = typeof leads.$inferSelect;
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
 export type ChatwootWebhookData = z.infer<typeof chatwootWebhookSchema>;
+
+export const insertUserSchema = createInsertSchema(users).pick({
+  username: true,
+  password: true,
+});
