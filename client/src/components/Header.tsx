@@ -2,10 +2,11 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useLeads } from "@/contexts/LeadContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, RefreshCw, Plus, User, Settings, X } from "lucide-react";
+import { Search, RefreshCw, Plus, User, Settings, Building2, X } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { Lead } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -24,8 +25,12 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
   const [searchResults, setSearchResults] = useState<Lead[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  
+  // Verificar se o usuário é admin (account_id = 1)
+  const isAdmin = user?.account_id === 1;
   
   // Focus maintenance function to be reused - defining it first to avoid reference errors
   const maintainFocus = useCallback(() => {
@@ -243,6 +248,15 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
               Manage Stages
             </Button>
           </Link>
+          
+          {isAdmin && (
+            <Link href="/companies">
+              <Button variant="outline" size="sm" className="text-gray-700">
+                <Building2 className="h-4 w-4 mr-1" />
+                Manage Companies
+              </Button>
+            </Link>
+          )}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

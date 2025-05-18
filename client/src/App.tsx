@@ -11,6 +11,7 @@ import { LeadProvider } from "./contexts/LeadContext";
 import { StageProvider } from "./contexts/StageContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import StagesManager from "@/pages/StagesManager";
+import CompanyManager from "@/pages/CompanyManager";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -39,6 +40,14 @@ function Router() {
         {() => (
           <ProtectedRoute>
             <StagesManager />
+          </ProtectedRoute>
+        )}
+      </Route>
+      
+      <Route path="/companies">
+        {() => (
+          <ProtectedRoute>
+            <CompanyManager />
           </ProtectedRoute>
         )}
       </Route>
