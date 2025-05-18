@@ -1,16 +1,16 @@
-import { Router } from 'express';
-import { register, login, getProfile } from './controller';
-import { authenticateToken, isAdmin } from './middleware';
+import { Router } from "express";
+import { login, register, getProfile } from "./controller";
+import { authenticateToken } from "./middleware";
 
-const authRouter = Router();
-
-// Rota para registro de administrador (pode ser protegida em produção)
-authRouter.post('/register', register);
+const router = Router();
 
 // Rota para login
-authRouter.post('/login', login);
+router.post("/login", login);
 
-// Rota para obter perfil do administrador logado
-authRouter.get('/profile', authenticateToken, isAdmin, getProfile);
+// Rota para registro (apenas para o primeiro administrador, depois desabilitar)
+router.post("/register", register);
 
-export default authRouter;
+// Rota para obter perfil (protegida por token)
+router.get("/profile", authenticateToken, getProfile);
+
+export default router;

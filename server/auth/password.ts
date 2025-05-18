@@ -1,8 +1,5 @@
-import bcrypt from 'bcryptjs';
+import * as bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-
-// Número de rounds para o salt do bcrypt
-const SALT_ROUNDS = 10;
 
 /**
  * Gera um hash seguro para a senha
@@ -10,7 +7,8 @@ const SALT_ROUNDS = 10;
  * @returns Hash seguro da senha
  */
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, SALT_ROUNDS);
+    const saltRounds = 10;
+    return bcrypt.hash(password, saltRounds);
 }
 
 /**
@@ -20,7 +18,7 @@ export async function hashPassword(password: string): Promise<string> {
  * @returns Verdadeiro se a senha corresponder ao hash
  */
 export async function verifyPassword(password: string, hashedPassword: string): Promise<boolean> {
-  return bcrypt.compare(password, hashedPassword);
+    return bcrypt.compare(password, hashedPassword);
 }
 
 /**
@@ -28,6 +26,5 @@ export async function verifyPassword(password: string, hashedPassword: string): 
  * @returns String aleatória que pode ser usada como token
  */
 export function generateToken(): string {
-  // Gera um token aleatório de 32 caracteres (16 bytes em hex)
-  return crypto.randomBytes(16).toString('hex');
+    return crypto.randomBytes(32).toString('hex');
 }

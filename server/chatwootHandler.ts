@@ -13,18 +13,24 @@ function normalizePhone(phone: string): string {
 
 /**
  * Handler principal para o webhook do Chatwoot
- * Suporta direcionamento para contas específicas com "accountId"
+ * Suporta direcionamento para empresas específicas com "companyId"
  */
-export async function chatwootWebhookHandler(req: Request, res: Response) {
+export async function chatwootWebhookHandler(req: Request, res: Response, companyId?: number) {
   try {
     console.log("\n=== WEBHOOK CHATWOOT RECEBIDO ===");
     console.log("Headers:", JSON.stringify(req.headers, null, 2));
     console.log("Body:", JSON.stringify(req.body, null, 2));
     
-    // Verificar se temos um accountId específico nos parâmetros da URL
-    // Este é o ID da empresa para o qual o webhook deve direcionar os leads
-    const accountId = req.query.accountId as string | undefined;
-    console.log(`Account ID from URL: ${accountId || "None (usando webhook geral)"}`);
+    // Verificar se temos um ID de empresa válido
+    if (!companyId) {
+      console.log("❌ Webhook sem ID de empresa válido");
+      return res.status(400).json({
+        success: false,
+        message: "ID de empresa inválido ou não fornecido"
+      });
+    }
+    
+    console.log(`Processando webhook para empresa ID: ${companyId}`);
     
     // Extrair informações principais do webhook
     const data = extractDataFromWebhook(req);
@@ -38,8 +44,8 @@ export async function chatwootWebhookHandler(req: Request, res: Response) {
       });
     }
     
-    // Verificar se já existe um lead com este telefone na mesma conta
-    const existingLead = await findLeadByPhone(data.phone, accountId);
+    // Verificar se já existe um lead com este telefone nesta empresa
+    const existingLead = await findLeadByPhone(data.phone, companyId);
     
     if (existingLead) {
       // Lead existente - atualizar com a nova mensagem
@@ -52,10 +58,10 @@ export async function chatwootWebhookHandler(req: Request, res: Response) {
         lead: updatedLead
       });
     } else {
-      // Criar novo lead
-      const newLead = await createNewLead(data, accountId);
+      // Criar novo lead para esta empresa
+      const newLead = await createNewLead(data, companyId);
       
-      console.log(`✅ Novo lead criado (ID: ${newLead.id})`);
+      console.log(`✅ Novo lead criado (ID: ${newLead.id}) para empresa ${companyId}`);
       return res.status(201).json({
         success: true,
         message: "Novo lead criado com sucesso",
@@ -138,45 +144,48 @@ function extractDataFromWebhook(req: Request) {
 }
 
 /**
- * Busca um lead pelo telefone, considerando o accountId se fornecido
+ * Busca um lead pelo telefone, considerando o companyId se fornecido
  */
-async function findLeadByPhone(phone: string, accountId?: string): Promise<Lead | null> {
+async function findLeadByPhone(phone: string, companyId?: number): Promise<Lead | null> {
   if (!phone) return null;
-  
-  // Buscar todos os leads
-  const allLeads = await db.select().from(leads);
-  
-  // Filtrar os leads pelo accountId primeiro se fornecido
-  let filteredLeads = allLeads;
-  if (accountId) {
-    // Filtrar por accountId - verificando a tag nas notas
-    filteredLeads = allLeads.filter(lead => 
-      lead.notes?.includes(`[Account: ${accountId}]`)
-    );
-  }
   
   // Normalizar o telefone para comparação
   const normalizedPhone = normalizePhone(phone);
   
-  // Procurar por correspondência exata
-  const exactMatch = filteredLeads.find(lead => 
-    lead.phone && normalizePhone(lead.phone) === normalizedPhone
-  );
-  
-  if (exactMatch) return exactMatch;
-  
-  // Procurar por correspondência parcial (últimos dígitos)
-  const partialMatch = filteredLeads.find(lead => {
-    if (!lead.phone) return false;
+  try {
+    // Buscar leads desta empresa com filtro por telefone
+    const query = db.select().from(leads);
     
-    const leadNormalizedPhone = normalizePhone(lead.phone);
+    // Filtrar por empresa se companyId for fornecido
+    if (companyId) {
+      query.where(eq(leads.company_id, companyId));
+    }
     
-    // Verificar se um número contém o outro
-    return leadNormalizedPhone.includes(normalizedPhone) || 
-           normalizedPhone.includes(leadNormalizedPhone);
-  });
-  
-  return partialMatch || null;
+    const companyLeads = await query;
+    
+    // Procurar por correspondência exata
+    const exactMatch = companyLeads.find(lead => 
+      lead.phone && normalizePhone(lead.phone) === normalizedPhone
+    );
+    
+    if (exactMatch) return exactMatch;
+    
+    // Procurar por correspondência parcial (últimos dígitos)
+    const partialMatch = companyLeads.find(lead => {
+      if (!lead.phone) return false;
+      
+      const leadNormalizedPhone = normalizePhone(lead.phone);
+      
+      // Verificar se um número contém o outro
+      return leadNormalizedPhone.includes(normalizedPhone) || 
+             normalizedPhone.includes(leadNormalizedPhone);
+    });
+    
+    return partialMatch || null;
+  } catch (error) {
+    console.error("Erro ao buscar lead por telefone:", error);
+    return null;
+  }
 }
 
 /**
@@ -204,7 +213,7 @@ async function updateExistingLead(lead: Lead, message?: string): Promise<Lead> {
 /**
  * Cria um novo lead com os dados do webhook
  */
-async function createNewLead(data: any, accountId?: string): Promise<Lead> {
+async function createNewLead(data: any, companyId: number): Promise<Lead> {
   // Preparar dados para o novo lead
   const leadData: InsertLead = {
     nome: data.name || "Cliente do WhatsApp",
@@ -213,16 +222,9 @@ async function createNewLead(data: any, accountId?: string): Promise<Lead> {
     status: LeadStatus.NEW,
     chat_url: data.chatUrl || "",
     notes: data.message || "Lead criado automaticamente via webhook do Chatwoot",
-    position: 0 // Calculado automaticamente no storage
+    position: 0, // Será calculado automaticamente no storage
+    company_id: companyId // Associar o lead à empresa correta
   };
-  
-  // Se temos um accountId, adicionar identificador de conta às notas
-  if (accountId) {
-    const accountTag = `[Account: ${accountId}]`;
-    leadData.notes = leadData.notes
-      ? `${leadData.notes}\n${accountTag}`
-      : accountTag;
-  }
   
   // Inserir o novo lead
   const [newLead] = await db
