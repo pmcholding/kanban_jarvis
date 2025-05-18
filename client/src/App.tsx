@@ -12,13 +12,37 @@ import { StageProvider } from "./contexts/StageContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import StagesManager from "@/pages/StagesManager";
 
+import ProtectedRoute from "./components/ProtectedRoute";
+
 function Router() {
   return (
     <Switch>
       <Route path="/login" component={Login} />
-      <Route path="/" component={Home} />
-      <Route path="/kanban" component={KanbanBoard} />
-      <Route path="/stages" component={StagesManager} />
+      
+      <Route path="/">
+        {() => (
+          <ProtectedRoute>
+            <Home />
+          </ProtectedRoute>
+        )}
+      </Route>
+      
+      <Route path="/kanban">
+        {() => (
+          <ProtectedRoute>
+            <KanbanBoard />
+          </ProtectedRoute>
+        )}
+      </Route>
+      
+      <Route path="/stages">
+        {() => (
+          <ProtectedRoute>
+            <StagesManager />
+          </ProtectedRoute>
+        )}
+      </Route>
+      
       <Route component={NotFound} />
     </Switch>
   );
@@ -27,14 +51,16 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <StageProvider>
-        <LeadProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-          </TooltipProvider>
-        </LeadProvider>
-      </StageProvider>
+      <AuthProvider>
+        <StageProvider>
+          <LeadProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </LeadProvider>
+        </StageProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
