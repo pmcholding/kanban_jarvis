@@ -22,7 +22,7 @@ function Router() {
       </Route>
       
       {/* Rotas de administração */}
-      <Route path="/admin/login" component={AdminLogin} />
+      <Route path="/admin/login" component={SimpleAdminLogin} />
       <Route path="/admin/dashboard" component={AdminDashboard} />
       
       {/* Rota da home anterior */}
