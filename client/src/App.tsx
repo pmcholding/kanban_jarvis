@@ -10,7 +10,7 @@ import { LeadProvider } from "./contexts/LeadContext";
 import { StageProvider } from "./contexts/StageContext";
 import { SessionProvider } from "./contexts/SessionContext";
 import StagesManager from "@/pages/StagesManager";
-import AdminLogin from "@/pages/AdminLogin";
+import SimpleAdminLogin from "@/pages/SimpleAdminLogin";
 import AdminDashboard from "@/pages/AdminDashboard";
 
 function Router() {
