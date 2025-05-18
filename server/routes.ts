@@ -14,26 +14,27 @@ import {
 import { ZodError } from "zod";
 import { chatwootWebhookHandler } from "./chatwootHandler";
 
+// Importações para o sistema de autenticação e gerenciamento de empresas
+import authRouter from "./auth/routes";
+import companyRouter from "./controllers/companyRoutes";
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Registrar rotas de autenticação e gerenciamento de empresas
+  app.use('/api/auth', authRouter);
+  app.use('/api/companies', companyRouter);
   // Get all leads
   app.get("/api/leads", async (req: Request, res: Response) => {
     try {
-      // Verificar se existe accountId na consulta (para filtrar por empresa)
-      const accountId = req.query.accountId as string | undefined;
+      // Verificar se existe companyId na consulta (para filtrar por empresa)
+      const companyId = req.query.companyId ? parseInt(req.query.companyId as string) : undefined;
       
-      if (accountId) {
-        console.log(`Fetching leads for account ID: ${accountId}`);
-        // Se tiver accountId, buscar apenas leads com esta conta
-        const leads = await storage.getAllLeads();
-        // Filtrar por conta (simulado - em produção seria uma consulta ao banco)
-        const filteredLeads = leads.filter(lead => {
-          // Verificar se o lead tem notes que contém o accountId
-          // Este é um método simples para associar leads a contas
-          return lead.notes?.includes(`[Account: ${accountId}]`) || false;
-        });
-        return res.json(filteredLeads);
+      if (companyId) {
+        console.log(`Fetching leads for company ID: ${companyId}`);
+        // Buscar leads associados a esta empresa
+        const leads = await storage.getAllLeads(companyId);
+        return res.json(leads);
       } else {
-        // Caso não tenha accountId, buscar todos os leads
+        // Caso não tenha companyId, buscar todos os leads (comportamento padrão)
         const leads = await storage.getAllLeads();
         return res.json(leads);
       }
@@ -47,7 +48,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/leads/search/:term", async (req: Request, res: Response) => {
     try {
       const { term } = req.params;
-      const leads = await storage.searchLeads(term);
+      // Verificar se existe companyId na consulta (para filtrar por empresa)
+      const companyId = req.query.companyId ? parseInt(req.query.companyId as string) : undefined;
+      
+      const leads = await storage.searchLeads(term, companyId);
       return res.json(leads);
     } catch (error) {
       console.error("Error searching leads:", error);
