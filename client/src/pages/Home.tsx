@@ -29,7 +29,7 @@ export default function Home() {
               Visualize e gerencie seus leads em um quadro Kanban intuitivo.
             </p>
             <Link href="/kanban">
-              <Button className="w-full bg-blue-500 hover:bg-blue-600">
+              <Button className="w-full">
                 Acessar Kanban
               </Button>
             </Link>
@@ -52,26 +52,25 @@ export default function Home() {
           </div>
         </div>
 
+        {/* Botões de empresas - exatamente como na imagem */}
         {isAdmin && (
-          <div className="flex justify-center mt-8">
-            <div className="flex gap-4">
-              <Link href="/companies/view">
-                <Button variant="outline" className="border-blue-500 text-blue-500 hover:bg-blue-50">
-                  Ver Empresas
-                </Button>
-              </Link>
-              <Link href="/companies/add">
-                <Button variant="outline" className="border-green-500 text-green-500 hover:bg-green-50">
-                  Adicionar Empresa
-                </Button>
-              </Link>
-            </div>
+          <div className="mt-6 flex justify-center gap-4">
+            <Link href="/companies/view">
+              <Button variant="outline">
+                Ver Empresas
+              </Button>
+            </Link>
+            <Link href="/companies/add">
+              <Button variant="outline">
+                Adicionar Empresa
+              </Button>
+            </Link>
           </div>
         )}
 
         <div className="mt-12 text-center">
           <p className="text-gray-500">
-            © {new Date().getFullYear()} Kanban Jarvis | Versão 1.0
+            © 2025 Kanban Jarvis | Versão 1.0
           </p>
         </div>
       </main>
