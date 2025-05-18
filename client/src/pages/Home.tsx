@@ -1,10 +1,82 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { RefreshCw, Building2 } from "lucide-react";
+
+// Definir esquema para validação do formulário
+const companyFormSchema = z.object({
+  name: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(100),
+});
+
+type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
 export default function Home() {
   const { user } = useAuth();
   const isAdmin = user?.account_id === 1;
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const form = useForm<CompanyFormValues>({
+    resolver: zodResolver(companyFormSchema),
+    defaultValues: {
+      name: "",
+    },
+  });
+  
+  // Mutation para criar empresa
+  const createCompanyMutation = useMutation({
+    mutationFn: async (data: CompanyFormValues) => {
+      return await apiRequest("POST", "/api/companies", data);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Empresa criada!",
+        description: "A empresa foi criada com sucesso",
+      });
+      form.reset();
+      setIsDialogOpen(false);
+      // Invalidar a query para recarregar os dados
+      queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao criar empresa",
+        description: error.message || "Ocorreu um erro ao criar a empresa",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  // Handler para submissão do formulário
+  const onSubmit = (data: CompanyFormValues) => {
+    createCompanyMutation.mutate(data);
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -16,7 +88,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+        <div className={`grid grid-cols-1 ${isAdmin ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-6 max-w-4xl mx-auto`}>
           <div className="bg-white rounded-lg shadow p-8 flex flex-col items-center text-center">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 text-blue-500 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="7" height="7" />
@@ -29,7 +101,7 @@ export default function Home() {
               Visualize e gerencie seus leads em um quadro Kanban intuitivo.
             </p>
             <Link href="/kanban">
-              <Button className="w-full">
+              <Button className="w-full bg-blue-500 hover:bg-blue-600">
                 Acessar Kanban
               </Button>
             </Link>
@@ -50,23 +122,20 @@ export default function Home() {
               </Button>
             </Link>
           </div>
-        </div>
 
-        {/* Botões de empresas - exatamente como na imagem */}
-        {isAdmin && (
-          <div className="mt-6 flex justify-center gap-4">
-            <Link href="/companies/view">
-              <Button variant="outline">
-                Ver Empresas
-              </Button>
-            </Link>
-            <Link href="/companies/add">
-              <Button variant="outline">
+          {isAdmin && (
+            <div className="bg-white rounded-lg shadow p-8 flex flex-col items-center text-center">
+              <Building2 className="h-12 w-12 text-blue-500 mb-4" />
+              <h2 className="text-2xl font-semibold mb-2">Empresas</h2>
+              <p className="text-gray-600 mb-6">
+                Adicione novas empresas ao sistema e gerencie webhooks.
+              </p>
+              <Button className="w-full" variant="outline" onClick={() => setIsDialogOpen(true)}>
                 Adicionar Empresa
               </Button>
-            </Link>
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
         <div className="mt-12 text-center">
           <p className="text-gray-500">
@@ -74,6 +143,62 @@ export default function Home() {
           </p>
         </div>
       </main>
+      
+      {/* Modal para adicionar empresa */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nova Empresa</DialogTitle>
+            <DialogDescription>
+              Preencha os dados para criar uma nova empresa.
+            </DialogDescription>
+          </DialogHeader>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nome da Empresa</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Digite o nome da empresa" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    form.reset();
+                    setIsDialogOpen(false);
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createCompanyMutation.isPending}
+                >
+                  {createCompanyMutation.isPending ? (
+                    <>
+                      <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                      Processando...
+                    </>
+                  ) : (
+                    "Criar"
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
