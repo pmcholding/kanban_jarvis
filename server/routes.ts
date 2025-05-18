@@ -13,7 +13,8 @@ import {
   Lead,
   insertUserSchema,
   insertCompanySchema,
-  users
+  users,
+  companies
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { chatwootWebhookHandler } from "./chatwootWebhook";
