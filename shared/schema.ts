@@ -37,7 +37,8 @@ export const leads = pgTable("leads", {
   nome: text("nome").notNull(),
   email: text("email").default(""),
   phone: text("phone").default(""),
-  status: text("status").notNull().default(LeadStatus.NEW),
+  status: text("status").notNull().default(LeadStatus.NEW), // Mantido para compatibilidade
+  stage_id: integer("stage_id"), // Novo campo para referência ao stage
   position: integer("position").default(0), // Campo para controlar a posição dentro da coluna
   notes: text("notes").default(""),
   chat_url: text("chat_url").default(""),

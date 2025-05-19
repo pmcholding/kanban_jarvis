@@ -169,23 +169,54 @@ export class DatabaseStorage implements IStorage {
   }
   
   async createLead(leadData: InsertLead): Promise<Lead> {
-    // Buscar leads com o mesmo status para calcular a posição
-    const sameStatusLeads = await db
+    // Determinar o stage_id baseado no status (para compatibilidade) ou usar o stage_id fornecido
+    let stageId = leadData.stage_id;
+    
+    // Se não tiver stage_id mas tiver status, tenta localizar um estágio com esse nome
+    if (!stageId && leadData.status) {
+      const [matchingStage] = await db
+        .select()
+        .from(stages)
+        .where(eq(stages.name, leadData.status))
+        .where(eq(stages.account_id, leadData.account_id || "1"));
+      
+      if (matchingStage) {
+        stageId = matchingStage.id;
+      } else {
+        // Se não encontrou um estágio correspondente, pega o primeiro estágio da conta
+        const [firstStage] = await db
+          .select()
+          .from(stages)
+          .where(eq(stages.account_id, leadData.account_id || "1"))
+          .orderBy(asc(stages.order))
+          .limit(1);
+          
+        stageId = firstStage?.id;
+      }
+    }
+    
+    // Buscar leads do mesmo estágio para calcular a posição
+    const sameStageLeads = await db
       .select()
       .from(leads)
-      .where(eq(leads.status, leadData.status))
+      .where(stageId ? eq(leads.stage_id, stageId) : eq(leads.status, leadData.status))
+      .where(eq(leads.account_id, leadData.account_id || "1"))
       .orderBy(desc(leads.position));
     
     // Calcular a próxima posição
     let nextPosition = 0;
-    if (sameStatusLeads.length > 0) {
-      nextPosition = (sameStatusLeads[0].position || 0) + 1;
+    if (sameStageLeads.length > 0) {
+      nextPosition = (sameStageLeads[0].position || 0) + 1;
     }
     
-    // Inserir o lead com a posição calculada
+    // Inserir o lead com a posição calculada e o stage_id
     const [newLead] = await db
       .insert(leads)
-      .values({ ...leadData, position: nextPosition })
+      .values({ 
+        ...leadData, 
+        stage_id: stageId,
+        position: nextPosition 
+      })
       .returning();
       
     return newLead;
