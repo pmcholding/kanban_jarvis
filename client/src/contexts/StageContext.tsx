@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Stage, InsertStage, UpdateStage } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { useAccount } from "./AccountContext";
 
 type StageContextType = {
   stages: Stage[];
@@ -24,61 +25,63 @@ const StageContext = createContext<StageContextType | undefined>(undefined);
 export function StageProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { accountId } = useAccount();
 
-  // Fetch all stages
+  const currentAccountId = accountId || "1";
+
   const {
     data = [],
     isLoading,
     error,
     refetch,
   } = useQuery({
-    queryKey: ["/api/stages"],
+    queryKey: ["stages", currentAccountId],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/${currentAccountId}/api/stages`);
+      return res.json();
+    },
+    enabled: !!accountId,
   });
 
-  // Create stage mutation
   const createStageMutation = useMutation({
     mutationFn: async (stageData: InsertStage) => {
-      const res = await apiRequest("POST", "/api/stages", stageData);
+      const res = await apiRequest("POST", `/${currentAccountId}/api/stages`, stageData);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stages"] });
+      queryClient.invalidateQueries({ queryKey: ["stages", currentAccountId] });
     },
   });
 
-  // Update stage mutation
   const updateStageMutation = useMutation({
     mutationFn: async ({ id, stageData }: { id: number; stageData: UpdateStage }) => {
-      const res = await apiRequest("PATCH", `/api/stages/${id}`, stageData);
+      const res = await apiRequest("PATCH", `/${currentAccountId}/api/stages/${id}`, stageData);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stages"] });
+      queryClient.invalidateQueries({ queryKey: ["stages", currentAccountId] });
     },
   });
 
-  // Delete stage mutation
   const deleteStageMutation = useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("DELETE", `/api/stages/${id}`);
+      await apiRequest("DELETE", `/${currentAccountId}/api/stages/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stages"] });
+      queryClient.invalidateQueries({ queryKey: ["stages", currentAccountId] });
     },
   });
 
-  // Reorder stages mutation
   const reorderStagesMutation = useMutation({
     mutationFn: async (stageIds: number[]) => {
-      const res = await apiRequest("POST", "/api/stages/reorder", { stageIds });
+      const res = await apiRequest("POST", `/${currentAccountId}/api/stages/reorder`, { stageIds });
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stages"] });
+      queryClient.invalidateQueries({ queryKey: ["stages", currentAccountId] });
     },
   });
 
-  // Create a new stage
   const createStage = async (stageData: InsertStage): Promise<Stage> => {
     try {
       return await createStageMutation.mutateAsync(stageData);
@@ -93,7 +96,6 @@ export function StageProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Update an existing stage
   const updateStage = async (id: number, stageData: UpdateStage): Promise<Stage> => {
     try {
       return await updateStageMutation.mutateAsync({ id, stageData });
@@ -108,7 +110,6 @@ export function StageProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Delete a stage
   const deleteStage = async (id: number): Promise<void> => {
     try {
       await deleteStageMutation.mutateAsync(id);
@@ -127,24 +128,38 @@ export function StageProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Reorder stages
   const reorderStages = async (stageIds: number[]): Promise<Stage[]> => {
     try {
-      return await reorderStagesMutation.mutateAsync(stageIds);
+      queryClient.setQueryData(["stages", currentAccountId], (oldData: Stage[] = []) => {
+        const newStages = [...oldData];
+        
+        const stageMap = new Map(newStages.map(stage => [stage.id, stage]));
+        
+        const reordered = stageIds
+          .map(id => stageMap.get(id))
+          .filter((stage): stage is Stage => stage !== undefined);
+          
+        reordered.forEach((stage, index) => {
+          stage.order = index;
+        });
+
+        return reordered;
+      });
+      
+      const result = await reorderStagesMutation.mutateAsync(stageIds);
+      
+      queryClient.invalidateQueries({ queryKey: ["stages", currentAccountId] });
+
+      return result;
     } catch (error) {
       console.error("Error reordering stages:", error);
-      toast({
-        title: "Error",
-        description: "Failed to reorder stages",
-        variant: "destructive",
-      });
+      queryClient.invalidateQueries({ queryKey: ["stages", currentAccountId] });
       throw error;
     }
   };
 
-  // Refresh stages
   const refreshStages = () => {
-    refetch();
+    queryClient.invalidateQueries({ queryKey: ["stages", currentAccountId] });
     toast({
       title: "Refreshed",
       description: "Stage data has been refreshed",
@@ -154,7 +169,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
   return (
     <StageContext.Provider
       value={{
-        stages: data as Stage[],
+        stages: data,
         isLoading,
         error: error as Error | null,
         createStage,

@@ -1,0 +1,30 @@
+import { createContext, useContext, ReactNode } from 'react';
+import { useRoute } from 'wouter';
+
+type AccountContextType = {
+  accountId: string | null;
+};
+
+const AccountContext = createContext<AccountContextType | undefined>(undefined);
+
+export function AccountProvider({ children }: { children: ReactNode }) {
+  // useRoute hook from wouter to get URL parameters
+  const [match, params] = useRoute('/:accountId/(.*)');
+  
+  // Extract accountId from URL parameters
+  const accountId = match ? (params as any).accountId : null;
+
+  return (
+    <AccountContext.Provider value={{ accountId }}>
+      {children}
+    </AccountContext.Provider>
+  );
+}
+
+export function useAccount() {
+  const context = useContext(AccountContext);
+  if (context === undefined) {
+    throw new Error('useAccount must be used within an AccountProvider');
+  }
+  return context;
+} 

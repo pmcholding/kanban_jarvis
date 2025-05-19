@@ -9,6 +9,7 @@ import KanbanBoard from "@/pages/KanbanBoard";
 import { LeadProvider } from "./contexts/LeadContext";
 import { StageProvider } from "./contexts/StageContext";
 import StagesManager from "@/pages/StagesManager";
+import { AccountProvider } from "./contexts/AccountContext";
 
 function Router() {
   return (
@@ -24,14 +25,16 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <StageProvider>
-        <LeadProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-          </TooltipProvider>
-        </LeadProvider>
-      </StageProvider>
+      <AccountProvider>
+        <StageProvider>
+          <LeadProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </LeadProvider>
+        </StageProvider>
+      </AccountProvider>
     </QueryClientProvider>
   );
 }
