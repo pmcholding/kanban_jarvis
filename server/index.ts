@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { updateSchema } from "./updateSchema";
 
 const app = express();
 app.use(express.json());
@@ -37,6 +38,13 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Atualizar schema do banco de dados antes de iniciar o servidor
+  console.log("Atualizando schema do banco de dados...");
+  const schemaUpdated = await updateSchema();
+  console.log(schemaUpdated 
+    ? "Schema atualizado com sucesso, iniciando servidor..." 
+    : "Aviso: Atualização de schema pode não ter sido concluída com sucesso.");
+  
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

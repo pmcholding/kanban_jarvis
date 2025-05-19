@@ -44,8 +44,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   private async initializeDatabase() {
-    // Check if we have stages, if not, create default ones
-    const existingStages = await db.select().from(stages);
+    try {
+      // Verificar se existem estágios sem usar a coluna account_id
+      const stagesCountResult = await db.execute(sql`SELECT COUNT(*) FROM stages`);
+      const stagesCount = parseInt(stagesCountResult.rows[0].count);
     
     if (existingStages.length === 0) {
       // Create default stages

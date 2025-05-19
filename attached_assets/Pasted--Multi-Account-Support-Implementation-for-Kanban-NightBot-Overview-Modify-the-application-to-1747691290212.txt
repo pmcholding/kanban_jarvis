@@ -1,0 +1,79 @@
+# Multi-Account Support Implementation for Kanban NightBot
+
+## Overview
+Modify the application to support multiple accounts/users through an `account_id` parameter, with the following access pattern: `https://kanbanjarvis.replit.app/{account_id}`. Each account should only see their own leads and stages.
+
+## Database Schema Changes
+
+1. Add `account_id` column to all relevant tables:
+   - `stages` table - Add TEXT column `account_id` (NOT NULL)
+   - `leads` table - Add TEXT column `account_id` (NOT NULL)
+   - Default value can be 'default' for existing records
+
+2. Update the schema.ts file:
+   - Modify the schema definitions to include the new column
+   - Update Zod validation schemas to include `account_id`
+   - Make `account_id` required in insert operations
+
+## API Routes & Query Modifications
+
+1. Update all database queries to filter by `account_id`:
+   - Modify `getAllLeads()`, `getAllStages()`, etc. to accept `account_id` parameter
+   - Add WHERE clauses to all queries: `.where(eq(leads.account_id, account_id))`
+   - Ensure all create operations set the `account_id` field
+
+2. Update route handlers:
+   - Extract `account_id` from the request URL or params
+   - Pass `account_id` to all storage functions
+   - Validate that `account_id` is provided for all operations
+
+## Route Handling
+
+1. Create middleware to extract account ID:
+   ```javascript
+   function extractAccountId(req, res, next) {
+     const account_id = req.params.account_id || 'default';
+     req.account_id = account_id;
+     next();
+   }
+   ```
+
+2. Update API routes to include account ID in path:
+   - Change from `/api/leads` to `/api/:account_id/leads`
+   - Apply middleware to all routes
+
+## Frontend Changes
+
+1. Update React routes to include account_id:
+   - Modify router in App.tsx to handle URLs with account ID
+   - Example: `<Route path="/:account_id/kanban" component={KanbanBoard} />`
+
+2. Create context provider for account ID:
+   - Create AccountContext to store and provide account ID
+   - Wrap application with provider
+   - Extract account ID from URL parameters
+
+3. Update API calls to include account_id:
+   - Modify baseUrl or add account_id to all API requests
+   - Update LeadContext and StageContext to use account ID
+
+## Authentication (Optional but Recommended)
+
+1. Add basic authentication to prevent unauthorized access to accounts
+2. Create simple account registration/login system
+3. Verify user has permission to access specific account_id
+
+## Deployment & Migration
+
+1. Create database migration for adding account_id columns
+2. Provide a data migration script to set default account_id for existing data
+3. Update environment variables if needed
+
+## Testing
+
+1. Test multi-account isolation:
+   - Create test data for multiple accounts
+   - Verify data isolation between accounts
+   - Test URL-based account navigation
+
+This comprehensive approach will transform the application into a multi-tenant system where data is segregated by account_id, with URL-based account access.

@@ -25,6 +25,7 @@ export const stages = pgTable("stages", {
   description: text("description").default(""),
   color: text("color").notNull().default("#4285F4"),
   order: integer("order").notNull(),
+  account_id: text("account_id").notNull().default("1"), // Adicionado campo account_id
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
@@ -36,9 +37,10 @@ export const leads = pgTable("leads", {
   email: text("email").default(""),
   phone: text("phone").default(""),
   status: text("status").notNull().default(LeadStatus.NEW),
-  position: integer("position").default(0), // Adicionando campo para controlar a posição dentro da coluna
+  position: integer("position").default(0), // Campo para controlar a posição dentro da coluna
   notes: text("notes").default(""),
   chat_url: text("chat_url").default(""),
+  account_id: text("account_id").notNull().default("1"), // Adicionado campo account_id
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
