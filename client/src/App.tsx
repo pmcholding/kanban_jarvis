@@ -14,8 +14,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/kanban" component={KanbanBoard} />
-      <Route path="/stages" component={StagesManager} />
+      <Route path="/:accountId/kanban" component={KanbanBoard} />
+      <Route path="/:accountId/stages" component={StagesManager} />
       <Route component={NotFound} />
     </Switch>
   );
