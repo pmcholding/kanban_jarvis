@@ -26,6 +26,10 @@ export async function chatwootWebhookHandler(req: Request, res: Response) {
     console.log("Headers:", JSON.stringify(req.headers, null, 2));
     console.log("Body:", JSON.stringify(req.body, null, 2));
     
+    // Extrair o account_id do caminho da URL ou usar o padrão
+    const accountId = req.accountId || "1";
+    console.log(`Processando webhook para account_id: ${accountId}`);
+    
     // Extrair dados
     const body = req.body;
     let phone = "";
@@ -95,11 +99,11 @@ export async function chatwootWebhookHandler(req: Request, res: Response) {
       });
     }
     
-    // Buscar todos os leads existentes
-    const allLeads = await db.select().from(leads);
-    console.log(`Buscando entre ${allLeads.length} leads existentes...`);
+    // Buscar todos os leads existentes para esta conta
+    const allLeads = await db.select().from(leads).where(eq(leads.account_id, accountId));
+    console.log(`Buscando entre ${allLeads.length} leads existentes na conta ${accountId}...`);
     
-    // Verificar se já existe um lead com este telefone
+    // Verificar se já existe um lead com este telefone nesta conta
     const existingLeads = allLeads.filter(lead => 
       lead.phone && areSimilarPhones(lead.phone, phone)
     );
@@ -149,7 +153,8 @@ export async function chatwootWebhookHandler(req: Request, res: Response) {
       status: LeadStatus.NEW,
       notes: message || "Lead criado automaticamente pelo webhook do Chatwoot",
       chat_url: chatUrl,
-      position: 0
+      position: 0,
+      account_id: accountId
     };
     
     // Inserir o novo lead

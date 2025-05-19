@@ -2,10 +2,14 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { updateSchema } from "./updateSchema";
+import { extractAccountId } from "./middlewares";
 
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+// Adicionar middleware para extrair account_id das URLs
+app.use(extractAccountId);
 
 app.use((req, res, next) => {
   const start = Date.now();

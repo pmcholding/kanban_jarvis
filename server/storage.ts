@@ -13,7 +13,7 @@ import {
   LeadStatus 
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, ilike, and, or, desc, asc } from "drizzle-orm";
+import { eq, ilike, and, or, desc, asc, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: number): Promise<any | undefined>;
@@ -21,7 +21,7 @@ export interface IStorage {
   createUser(user: any): Promise<any>;
   
   // Stage-related methods
-  getAllStages(): Promise<Stage[]>;
+  getAllStages(accountId?: string): Promise<Stage[]>;
   getStage(id: number): Promise<Stage | undefined>;
   createStage(stage: InsertStage): Promise<Stage>;
   updateStage(id: number, stage: UpdateStage): Promise<Stage | undefined>;
@@ -29,12 +29,14 @@ export interface IStorage {
   reorderStages(stageIds: number[]): Promise<Stage[]>;
   
   // Lead-related methods
-  getAllLeads(): Promise<Lead[]>;
+  getAllLeads(accountId?: string): Promise<Lead[]>;
   getLead(id: number): Promise<Lead | undefined>;
   createLead(lead: InsertLead): Promise<Lead>;
   updateLead(id: number, lead: UpdateLead): Promise<Lead | undefined>;
   deleteLead(id: number): Promise<boolean>;
   searchLeads(term: string): Promise<Lead[]>;
+  findLeadByPhone(phone: string): Promise<Lead | undefined>;
+  appendLeadNotes(id: number, newNote: string): Promise<Lead | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -45,114 +47,91 @@ export class DatabaseStorage implements IStorage {
 
   private async initializeDatabase() {
     try {
-      // Verificar se existem estágios sem usar a coluna account_id
-      const stagesCountResult = await db.execute(sql`SELECT COUNT(*) FROM stages`);
-      const stagesCount = parseInt(stagesCountResult.rows[0].count);
-    
-    if (existingStages.length === 0) {
-      // Create default stages
-      const defaultStages = [
-        {
-          name: LeadStatus.NEW,
-          description: "Leads recém-adicionados",
-          color: "#4285F4",
-          order: 1,
-        },
-        {
-          name: LeadStatus.CONTACTED,
-          description: "Leads que já foram contatados",
-          color: "#34A853",
-          order: 2,
-        },
-        {
-          name: LeadStatus.MEETING,
-          description: "Leads com reunião marcada",
-          color: "#FBBC05",
-          order: 3,
-        },
-        {
-          name: LeadStatus.LOST,
-          description: "Leads que não avançaram",
-          color: "#EA4335",
-          order: 4,
-        },
-      ];
-
-      for (const stage of defaultStages) {
-        await db.insert(stages).values(stage);
+      // Verificar se a tabela existe antes de tentar acessá-la
+      const tableCheck = await db.execute(sql`
+        SELECT EXISTS (
+          SELECT FROM information_schema.tables 
+          WHERE table_schema = 'public' AND table_name = 'stages'
+        )
+      `);
+      
+      // Se a tabela não existir, não fazemos nada
+      if (!tableCheck.rows[0].exists) {
+        console.log("Tabela 'stages' não encontrada. Pulando inicialização.");
+        return;
       }
       
-      // Create some sample leads after stages are created
-      const sampleLeads = [
-        {
-          nome: "John Smith",
-          email: "johnsmith@example.com",
-          phone: "(123) 456-7890",
-          status: LeadStatus.NEW,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/1",
-          notes: "",
-        },
-        {
-          nome: "Maria Santos",
-          email: "mariasantos@example.com",
-          phone: "(987) 654-3210",
-          status: LeadStatus.NEW,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/2",
-          notes: "",
-        },
-        {
-          nome: "Alex Johnson",
-          email: "alex@example.com",
-          phone: "(555) 123-4567",
-          status: LeadStatus.NEW,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/3",
-          notes: "",
-        },
-        {
-          nome: "Robert Miller",
-          email: "robert@example.com",
-          phone: "(777) 888-9999",
-          status: LeadStatus.CONTACTED,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/4",
-          notes: "Follow up next week",
-        },
-        {
-          nome: "Emily Wilson",
-          email: "emily@example.com",
-          phone: "(444) 555-6666",
-          status: LeadStatus.CONTACTED,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/5",
-          notes: "Interested in premium plan",
-        },
-        {
-          nome: "David Clark",
-          email: "david@example.com",
-          phone: "(111) 222-3333",
-          status: LeadStatus.MEETING,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/6",
-          notes: "Meeting on 05/15 at 2pm",
-        },
-        {
-          nome: "Sarah Lee",
-          email: "sarah@example.com", 
-          phone: "(222) 333-4444",
-          status: LeadStatus.MEETING,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/7", 
-          notes: "Will demo product features",
-        },
-        {
-          nome: "Michael Brown",
-          email: "michael@example.com",
-          phone: "(333) 444-5555", 
-          status: LeadStatus.LOST,
-          chat_url: "https://app.chatwoot.com/app/accounts/1/conversations/8",
-          notes: "Went with competitor",
+      // Verificar se existem estágios
+      const stagesQuery = await db.execute(sql`SELECT COUNT(*) FROM stages`);
+      const stagesCount = parseInt(stagesQuery.rows[0].count);
+      
+      if (stagesCount === 0) {
+        console.log("Criando estágios padrão...");
+        
+        // Verificar se a coluna account_id existe
+        const hasAccountId = await this.columnExists('stages', 'account_id');
+        
+        // Criar estágios padrão usando SQL direto para maior segurança
+        const defaultStages = [
+          {
+            name: LeadStatus.NEW,
+            description: "Leads recém-adicionados",
+            color: "#4285F4",
+            order: 1,
+          },
+          {
+            name: LeadStatus.CONTACTED,
+            description: "Primeiro contato feito",
+            color: "#0F9D58",
+            order: 2,
+          },
+          {
+            name: LeadStatus.MEETING,
+            description: "Reunião agendada",
+            color: "#F4B400",
+            order: 3,
+          },
+          {
+            name: LeadStatus.LOST,
+            description: "Lead perdido",
+            color: "#DB4437",
+            order: 4,
+          },
+        ];
+        
+        for (const stage of defaultStages) {
+          if (hasAccountId) {
+            await db.execute(sql`
+              INSERT INTO stages (name, description, color, "order", account_id) 
+              VALUES (${stage.name}, ${stage.description}, ${stage.color}, ${stage.order}, '1')
+            `);
+          } else {
+            await db.execute(sql`
+              INSERT INTO stages (name, description, color, "order") 
+              VALUES (${stage.name}, ${stage.description}, ${stage.color}, ${stage.order})
+            `);
+          }
         }
-      ];
-
-      for (const lead of sampleLeads) {
-        await db.insert(leads).values(lead);
+        console.log("✅ Estágios padrão criados com sucesso");
       }
+    } catch (error) {
+      console.warn("Aviso durante inicialização do banco de dados:", error);
+      // Não lançamos o erro para permitir que o servidor continue funcionando
+      // durante o processo de migração
+    }
+  }
+  
+  // Função auxiliar para verificar se uma coluna existe
+  private async columnExists(table: string, column: string): Promise<boolean> {
+    try {
+      const result = await db.execute(sql`
+        SELECT column_name FROM information_schema.columns 
+        WHERE table_name = ${table} AND column_name = ${column}
+      `);
+      return result.rows.length > 0;
+    } catch (error) {
+      console.error(`Erro ao verificar coluna ${column} na tabela ${table}:`, error);
+      return false;
     }
   }
 
@@ -176,65 +155,79 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Lead methods
-  async getAllLeads(): Promise<Lead[]> {
-    return await db.select().from(leads);
+  async getAllLeads(accountId: string = "1"): Promise<Lead[]> {
+    return await db
+      .select()
+      .from(leads)
+      .where(accountId !== "all" ? eq(leads.account_id, accountId) : undefined)
+      .orderBy(asc(leads.position));
   }
-
+  
   async getLead(id: number): Promise<Lead | undefined> {
     const [lead] = await db.select().from(leads).where(eq(leads.id, id));
     return lead || undefined;
   }
-
+  
   async createLead(leadData: InsertLead): Promise<Lead> {
-    // Determinar a posição correta para o novo lead (no final da coluna)
-    const sameStatusLeads = await db.select()
+    // Buscar leads com o mesmo status para calcular a posição
+    const sameStatusLeads = await db
+      .select()
       .from(leads)
-      .where(eq(leads.status, leadData.status || LeadStatus.NEW));
+      .where(eq(leads.status, leadData.status))
+      .orderBy(desc(leads.position));
     
-    // Calcular a nova posição (maior posição atual + 1 ou 0 se não houver leads)
+    // Calcular a próxima posição
     let nextPosition = 0;
     if (sameStatusLeads.length > 0) {
-      const maxPosition = Math.max(...sameStatusLeads.map(lead => lead.position || 0));
-      nextPosition = maxPosition + 1;
+      nextPosition = (sameStatusLeads[0].position || 0) + 1;
     }
     
     // Inserir o lead com a posição calculada
-    const [lead] = await db
+    const [newLead] = await db
       .insert(leads)
-      .values({
-        ...leadData,
-        position: nextPosition
-      })
+      .values({ ...leadData, position: nextPosition })
       .returning();
-    
-    return lead;
+      
+    return newLead;
   }
-
+  
   async updateLead(id: number, leadData: UpdateLead): Promise<Lead | undefined> {
-    // Se estamos atualizando o status e a posição, precisamos garantir que a posição seja mantida
-    // na coluna de destino
-    if (leadData.status !== undefined && leadData.position !== undefined) {
-      console.log(`Atualizando lead ${id} para status ${leadData.status} na posição ${leadData.position}`);
-      
-      // 1. Precisamos reorganizar os leads na coluna de destino para acomodar o novo lead
-      // na posição especificada
-      
-      // Obter todos os leads no status de destino
-      const leadsInDestinationStatus = await db
+    // Se estamos atualizando o status, pode ser necessário atualizar a posição
+    if (leadData.status) {
+      // Verificar o status atual
+      const [currentLead] = await db
         .select()
         .from(leads)
-        .where(eq(leads.status, leadData.status));
+        .where(eq(leads.id, id));
       
-      // Atualizar as posições dos leads que estão na posição alvo ou após ela
-      for (const lead of leadsInDestinationStatus) {
-        if (lead.id !== id && lead.position !== null && lead.position >= leadData.position) {
-          await db
-            .update(leads)
-            .set({ 
-              position: lead.position + 1,
-              updated_at: new Date() 
-            })
-            .where(eq(leads.id, lead.id));
+      if (currentLead && currentLead.status !== leadData.status) {
+        // Status mudou, precisamos atualizar a posição
+        const leadsInDestinationStatus = await db
+          .select()
+          .from(leads)
+          .where(eq(leads.status, leadData.status))
+          .orderBy(desc(leads.position));
+        
+        // Se não definimos uma posição no leadData, calcular a posição com base nos leads existentes
+        if (!leadData.position) {
+          if (leadsInDestinationStatus.length > 0) {
+            leadData.position = (leadsInDestinationStatus[0].position || 0) + 1;
+          } else {
+            leadData.position = 0;
+          }
+        }
+      
+        // Atualizar as posições dos leads que estão na posição alvo ou após ela
+        for (const lead of leadsInDestinationStatus) {
+          if (lead.id !== id && lead.position !== null && leadData.position !== null && lead.position >= leadData.position) {
+            await db
+              .update(leads)
+              .set({ 
+                position: lead.position + 1,
+                updated_at: new Date() 
+              })
+              .where(eq(leads.id, lead.id));
+          }
         }
       }
     }
@@ -248,17 +241,24 @@ export class DatabaseStorage implements IStorage {
     
     return updatedLead;
   }
-
+  
   async deleteLead(id: number): Promise<boolean> {
-    const [deleted] = await db
-      .delete(leads)
-      .where(eq(leads.id, id))
-      .returning({ id: leads.id });
-    return !!deleted;
+    try {
+      await db.delete(leads).where(eq(leads.id, id));
+      return true;
+    } catch (error) {
+      console.error("Erro ao excluir lead:", error);
+      return false;
+    }
   }
-
+  
   async searchLeads(term: string): Promise<Lead[]> {
+    if (!term || term.trim() === "") {
+      return this.getAllLeads();
+    }
+    
     const searchTerm = `%${term}%`;
+    
     return await db
       .select()
       .from(leads)
@@ -334,75 +334,75 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Stage methods
-  async getAllStages(): Promise<Stage[]> {
+  async getAllStages(accountId: string = "1"): Promise<Stage[]> {
     return await db
       .select()
       .from(stages)
+      .where(accountId !== "all" ? eq(stages.account_id, accountId) : undefined)
       .orderBy(asc(stages.order));
   }
-
+  
   async getStage(id: number): Promise<Stage | undefined> {
     const [stage] = await db.select().from(stages).where(eq(stages.id, id));
     return stage || undefined;
   }
-
+  
   async createStage(stageData: InsertStage): Promise<Stage> {
-    // If order is not provided, set it to be the last
-    if (!stageData.order) {
-      const existingStages = await this.getAllStages();
-      stageData.order = existingStages.length > 0 
-        ? Math.max(...existingStages.map(s => s.order)) + 1 
-        : 1;
-    }
+    // Buscar último estágio para calcular a ordem
+    const lastStage = await db
+      .select()
+      .from(stages)
+      .orderBy(desc(stages.order))
+      .limit(1);
     
-    const [stage] = await db
+    // Calcular a próxima ordem
+    const nextOrder = lastStage.length > 0 ? lastStage[0].order + 1 : 1;
+    
+    // Inserir o estágio com a ordem calculada
+    const [newStage] = await db
       .insert(stages)
-      .values(stageData)
+      .values({ ...stageData, order: nextOrder })
       .returning();
-    return stage;
+      
+    return newStage;
   }
-
+  
   async updateStage(id: number, stageData: UpdateStage): Promise<Stage | undefined> {
     const [updatedStage] = await db
       .update(stages)
       .set({ ...stageData, updated_at: new Date() })
       .where(eq(stages.id, id))
       .returning();
+    
     return updatedStage;
   }
-
+  
   async deleteStage(id: number): Promise<boolean> {
-    // First, check if there are any leads in this stage
-    const stage = await this.getStage(id);
-    if (!stage) return false;
-    
-    const leadsInStage = await db
-      .select()
-      .from(leads)
-      .where(eq(leads.status, stage.name));
-    
-    if (leadsInStage.length > 0) {
+    try {
+      await db.delete(stages).where(eq(stages.id, id));
+      return true;
+    } catch (error) {
+      console.error("Erro ao excluir estágio:", error);
       return false;
     }
-    
-    const [deleted] = await db
-      .delete(stages)
-      .where(eq(stages.id, id))
-      .returning({ id: stages.id });
-    return !!deleted;
   }
   
   async reorderStages(stageIds: number[]): Promise<Stage[]> {
-    // Update each stage's order
+    const result: Stage[] = [];
+    
+    // Atualizar a ordem de cada estágio
     for (let i = 0; i < stageIds.length; i++) {
-      await db
+      const id = stageIds[i];
+      const [updatedStage] = await db
         .update(stages)
-        .set({ order: i + 1, updated_at: new Date() })
-        .where(eq(stages.id, stageIds[i]));
+        .set({ order: i + 1 })
+        .where(eq(stages.id, id))
+        .returning();
+      
+      result.push(updatedStage);
     }
     
-    // Return all stages in the new order
-    return this.getAllStages();
+    return result;
   }
 }
 

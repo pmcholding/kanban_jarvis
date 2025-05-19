@@ -22,10 +22,28 @@ async function addAccountIdColumn(tableName: string): Promise<boolean> {
     
     if (!exists) {
       console.log(`Adicionando coluna account_id à tabela ${tableName}...`);
-      await db.execute(sql`
-        ALTER TABLE ${sql.identifier(tableName)} 
-        ADD COLUMN account_id TEXT NOT NULL DEFAULT '1'
-      `);
+      // Usando try/catch porque algumas versões do PostgreSQL podem ter comportamento diferente
+      try {
+        await db.execute(sql`
+          ALTER TABLE ${sql.identifier(tableName)} 
+          ADD COLUMN account_id TEXT NOT NULL DEFAULT '1'
+        `);
+      } catch (error) {
+        console.log(`Tentando método alternativo para adicionar coluna a ${tableName}...`);
+        await db.execute(sql`
+          ALTER TABLE ${sql.identifier(tableName)} 
+          ADD COLUMN IF NOT EXISTS account_id TEXT
+        `);
+        await db.execute(sql`
+          UPDATE ${sql.identifier(tableName)}
+          SET account_id = '1'
+          WHERE account_id IS NULL
+        `);
+        await db.execute(sql`
+          ALTER TABLE ${sql.identifier(tableName)}
+          ALTER COLUMN account_id SET NOT NULL
+        `);
+      }
       console.log(`✅ Coluna account_id adicionada à tabela ${tableName}`);
       return true;
     } else {

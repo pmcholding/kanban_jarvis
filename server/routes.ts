@@ -18,7 +18,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all leads
   app.get("/api/leads", async (req: Request, res: Response) => {
     try {
-      const leads = await storage.getAllLeads();
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      const leads = await storage.getAllLeads(accountId);
       return res.json(leads);
     } catch (error) {
       console.error("Error fetching leads:", error);
@@ -30,8 +33,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/leads/search/:term", async (req: Request, res: Response) => {
     try {
       const { term } = req.params;
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Buscar leads com o termo e filtrar pelo account_id
       const leads = await storage.searchLeads(term);
-      return res.json(leads);
+      const filteredLeads = leads.filter(lead => lead.account_id === accountId);
+      
+      return res.json(filteredLeads);
     } catch (error) {
       console.error("Error searching leads:", error);
       return res.status(500).json({ message: "Failed to search leads" });
@@ -45,9 +54,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid lead ID" });
       }
+      
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
 
       const lead = await storage.getLead(id);
       if (!lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+      
+      // Verificar se o lead pertence à conta atual
+      if (lead.account_id !== accountId) {
         return res.status(404).json({ message: "Lead not found" });
       }
 
@@ -61,7 +78,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create a new lead
   app.post("/api/leads", async (req: Request, res: Response) => {
     try {
-      const leadData = insertLeadSchema.parse(req.body);
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Adicionar o account_id aos dados do lead
+      const leadData = insertLeadSchema.parse({
+        ...req.body,
+        account_id: accountId
+      });
+      
       const newLead = await storage.createLead(leadData);
       return res.status(201).json(newLead);
     } catch (error) {
@@ -79,6 +104,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid lead ID" });
+      }
+      
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Verificar se o lead existe e pertence à conta atual
+      const existingLead = await storage.getLead(id);
+      if (!existingLead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+      
+      // Verificar se o lead pertence à conta atual
+      if (existingLead.account_id !== accountId) {
+        return res.status(404).json({ message: "Lead not found" });
       }
 
       const leadData = updateLeadSchema.parse(req.body);
@@ -117,6 +156,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid lead ID" });
       }
+      
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Verificar se o lead existe e pertence à conta atual
+      const existingLead = await storage.getLead(id);
+      if (!existingLead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+      
+      // Verificar se o lead pertence à conta atual
+      if (existingLead.account_id !== accountId) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
 
       const success = await storage.deleteLead(id);
       if (!success) {
@@ -140,7 +193,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all stages
   app.get("/api/stages", async (req: Request, res: Response) => {
     try {
-      const stages = await storage.getAllStages();
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      const stages = await storage.getAllStages(accountId);
       return res.json(stages);
     } catch (error) {
       console.error("Error fetching stages:", error);
@@ -155,9 +211,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid stage ID" });
       }
+      
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
 
       const stage = await storage.getStage(id);
       if (!stage) {
+        return res.status(404).json({ message: "Stage not found" });
+      }
+      
+      // Verificar se o estágio pertence à conta atual
+      if (stage.account_id !== accountId) {
         return res.status(404).json({ message: "Stage not found" });
       }
 
@@ -171,7 +235,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create a new stage
   app.post("/api/stages", async (req: Request, res: Response) => {
     try {
-      const stageData = insertStageSchema.parse(req.body);
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Adicionar o account_id aos dados do estágio
+      const stageData = insertStageSchema.parse({
+        ...req.body,
+        account_id: accountId
+      });
+      
       const newStage = await storage.createStage(stageData);
       return res.status(201).json(newStage);
     } catch (error) {
@@ -189,6 +261,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid stage ID" });
+      }
+      
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Verificar se o estágio existe e pertence à conta atual
+      const existingStage = await storage.getStage(id);
+      if (!existingStage) {
+        return res.status(404).json({ message: "Stage not found" });
+      }
+      
+      // Verificar se o estágio pertence à conta atual
+      if (existingStage.account_id !== accountId) {
+        return res.status(404).json({ message: "Stage not found" });
       }
 
       const stageData = updateStageSchema.parse(req.body);
@@ -215,6 +301,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid stage ID" });
       }
+      
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Verificar se o estágio existe e pertence à conta atual
+      const existingStage = await storage.getStage(id);
+      if (!existingStage) {
+        return res.status(404).json({ message: "Stage not found" });
+      }
+      
+      // Verificar se o estágio pertence à conta atual
+      if (existingStage.account_id !== accountId) {
+        return res.status(404).json({ message: "Stage not found" });
+      }
 
       const success = await storage.deleteStage(id);
       if (!success) {
@@ -237,6 +337,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!Array.isArray(stageIds)) {
         return res.status(400).json({ message: "stageIds must be an array of stage IDs" });
+      }
+      
+      // Usar o account_id extraído pelo middleware
+      const accountId = req.accountId || "1";
+      
+      // Verificar se todos os estágios pertencem à conta atual
+      const stages = await Promise.all(stageIds.map(id => storage.getStage(id)));
+      const invalidStages = stages.filter(stage => !stage || stage.account_id !== accountId);
+      
+      if (invalidStages.length > 0) {
+        return res.status(400).json({ 
+          message: "Cannot reorder stages: some stage IDs are invalid or do not belong to your account" 
+        });
       }
       
       const reorderedStages = await storage.reorderStages(stageIds);

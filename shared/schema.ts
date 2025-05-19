@@ -25,7 +25,8 @@ export const stages = pgTable("stages", {
   description: text("description").default(""),
   color: text("color").notNull().default("#4285F4"),
   order: integer("order").notNull(),
-  account_id: text("account_id").notNull().default("1"), // Adicionado campo account_id
+  // Adicionado campo account_id para suporte multi-conta
+  account_id: text("account_id").notNull().default("1"),
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
