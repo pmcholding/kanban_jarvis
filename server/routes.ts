@@ -125,9 +125,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Updating lead ${id} with data:`, leadData);
       
       // Special case for repositioning
-      if (leadData.status && leadData.position !== undefined) {
-        // This is a drag operation that updates both status and position
-        console.log(`Drag operation: Moving lead ${id} to status ${leadData.status} at position ${leadData.position}`);
+      if (leadData.stage_id !== undefined && leadData.position !== undefined) {
+        // This is a drag operation that updates both stage and position
+        console.log(`Drag operation: Moving lead ${id} to stage ${leadData.stage_id} at position ${leadData.position}`);
+      } else if (leadData.status && leadData.position !== undefined) {
+        // Compatibilidade com o método antigo que usa status
+        console.log(`Drag operation (status): Moving lead ${id} to status ${leadData.status} at position ${leadData.position}`);
       } else if (leadData.position !== undefined) {
         // This is a reordering within the same column
         console.log(`Reordering: Moving lead ${id} to position ${leadData.position}`);

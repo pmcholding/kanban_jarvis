@@ -146,11 +146,28 @@ export async function chatwootWebhookHandler(req: Request, res: Response) {
     // Não existe um lead, criar um novo
     console.log("⚠️ Nenhum lead existente encontrado. Criando novo...");
     
+    // Buscar o estágio "Novo Lead" ou o primeiro estágio da conta
+    const allStages = await db.select().from(stages);
+    
+    // Primeiro tenta encontrar um estágio com o nome "Novo Lead"
+    let defaultStage = allStages.find(stage => 
+      stage.name === LeadStatus.NEW && 
+      stage.account_id === accountId
+    );
+    
+    // Se não encontrar, pega o primeiro estágio da conta por ordem
+    if (!defaultStage) {
+      defaultStage = allStages
+        .filter(stage => stage.account_id === accountId)
+        .sort((a, b) => a.order - b.order)[0];
+    }
+    
     const leadData: InsertLead = {
       nome,
       email: email || "",
       phone,
       status: LeadStatus.NEW,
+      stage_id: defaultStage?.id, // Usar o stage_id do estágio encontrado
       notes: message || "Lead criado automaticamente pelo webhook do Chatwoot",
       chat_url: chatUrl,
       position: 0,

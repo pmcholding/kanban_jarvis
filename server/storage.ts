@@ -172,36 +172,39 @@ export class DatabaseStorage implements IStorage {
     // Determinar o stage_id baseado no status (para compatibilidade) ou usar o stage_id fornecido
     let stageId = leadData.stage_id;
     
-    // Se não tiver stage_id mas tiver status, tenta localizar um estágio com esse nome
+    // Se não tiver stage_id mas tiver status, tentamos relacionar com um estágio existente
     if (!stageId && leadData.status) {
-      const [matchingStage] = await db
-        .select()
-        .from(stages)
-        .where(eq(stages.name, leadData.status))
-        .where(eq(stages.account_id, leadData.account_id || "1"));
+      // Buscar todos os estágios da conta
+      const allStages = await db.select().from(stages);
+      
+      // Filtrar estágios correspondentes ao status e account_id
+      const matchingStage = allStages.find(stage => 
+        stage.name === leadData.status && 
+        stage.account_id === (leadData.account_id || "1")
+      );
       
       if (matchingStage) {
         stageId = matchingStage.id;
       } else {
-        // Se não encontrou um estágio correspondente, pega o primeiro estágio da conta
-        const [firstStage] = await db
-          .select()
-          .from(stages)
-          .where(eq(stages.account_id, leadData.account_id || "1"))
-          .orderBy(asc(stages.order))
-          .limit(1);
+        // Se não encontrou, pega o primeiro estágio da conta
+        const firstStage = allStages
+          .filter(stage => stage.account_id === (leadData.account_id || "1"))
+          .sort((a, b) => a.order - b.order)[0];
           
         stageId = firstStage?.id;
       }
     }
     
-    // Buscar leads do mesmo estágio para calcular a posição
-    const sameStageLeads = await db
-      .select()
-      .from(leads)
-      .where(stageId ? eq(leads.stage_id, stageId) : eq(leads.status, leadData.status))
-      .where(eq(leads.account_id, leadData.account_id || "1"))
-      .orderBy(desc(leads.position));
+    // Buscar todos os leads para calcular a posição
+    const allLeads = await db.select().from(leads);
+    
+    // Filtrar os leads do mesmo estágio
+    const sameStageLeads = allLeads
+      .filter(lead => 
+        (stageId ? lead.stage_id === stageId : lead.status === leadData.status) && 
+        lead.account_id === (leadData.account_id || "1")
+      )
+      .sort((a, b) => (b.position || 0) - (a.position || 0));
     
     // Calcular a próxima posição
     let nextPosition = 0;
@@ -223,42 +226,86 @@ export class DatabaseStorage implements IStorage {
   }
   
   async updateLead(id: number, leadData: UpdateLead): Promise<Lead | undefined> {
-    // Se estamos atualizando o status, pode ser necessário atualizar a posição
-    if (leadData.status) {
-      // Verificar o status atual
-      const [currentLead] = await db
-        .select()
-        .from(leads)
-        .where(eq(leads.id, id));
+    // Obter o lead atual
+    const [currentLead] = await db
+      .select()
+      .from(leads)
+      .where(eq(leads.id, id));
       
-      if (currentLead && currentLead.status !== leadData.status) {
-        // Status mudou, precisamos atualizar a posição
-        const leadsInDestinationStatus = await db
-          .select()
-          .from(leads)
-          .where(eq(leads.status, leadData.status))
-          .orderBy(desc(leads.position));
-        
-        // Se não definimos uma posição no leadData, calcular a posição com base nos leads existentes
-        if (!leadData.position) {
-          if (leadsInDestinationStatus.length > 0) {
-            leadData.position = (leadsInDestinationStatus[0].position || 0) + 1;
-          } else {
-            leadData.position = 0;
-          }
+    if (!currentLead) {
+      return undefined;
+    }
+    
+    // Processar atualização de stage_id ou status (para compatibilidade)
+    let stageChanged = false;
+    let newStageId = currentLead.stage_id;
+    
+    // Se stage_id foi fornecido diretamente
+    if (leadData.stage_id !== undefined && leadData.stage_id !== currentLead.stage_id) {
+      newStageId = leadData.stage_id;
+      stageChanged = true;
+    } 
+    // Se status foi fornecido (para compatibilidade)
+    else if (leadData.status && leadData.status !== currentLead.status) {
+      // Buscar todos os estágios
+      const allStages = await db.select().from(stages);
+      
+      // Filtrar o estágio correspondente ao status
+      const matchingStage = allStages.find(stage => 
+        stage.name === leadData.status && 
+        stage.account_id === currentLead.account_id
+      );
+      
+      if (matchingStage) {
+        newStageId = matchingStage.id;
+        stageChanged = true;
+      }
+    }
+    
+    // Se o estágio mudou, precisamos atualizar a posição
+    if (stageChanged) {
+      // Buscar todos os leads
+      const allLeads = await db.select().from(leads);
+      
+      // Filtrar os leads no estágio de destino
+      const leadsInDestinationStage = allLeads
+        .filter(lead => 
+          lead.stage_id === newStageId &&
+          lead.account_id === currentLead.account_id
+        )
+        .sort((a, b) => (b.position || 0) - (a.position || 0));
+      
+      // Se não definimos uma posição no leadData, calcular a posição com base nos leads existentes
+      if (!leadData.position) {
+        if (leadsInDestinationStage.length > 0) {
+          leadData.position = (leadsInDestinationStage[0].position || 0) + 1;
+        } else {
+          leadData.position = 0;
         }
+      }
+    
+      // Atualizar as posições dos leads que estão na posição alvo ou após ela
+      for (const lead of leadsInDestinationStage) {
+        if (lead.id !== id && lead.position !== null && leadData.position !== null && lead.position >= leadData.position) {
+          await db
+            .update(leads)
+            .set({ 
+              position: (lead.position || 0) + 1,
+              updated_at: new Date() 
+            })
+            .where(eq(leads.id, lead.id));
+        }
+      }
       
-        // Atualizar as posições dos leads que estão na posição alvo ou após ela
-        for (const lead of leadsInDestinationStatus) {
-          if (lead.id !== id && lead.position !== null && leadData.position !== null && lead.position >= leadData.position) {
-            await db
-              .update(leads)
-              .set({ 
-                position: lead.position + 1,
-                updated_at: new Date() 
-              })
-              .where(eq(leads.id, lead.id));
-          }
+      // Atualizar o stage_id no leadData
+      leadData.stage_id = newStageId;
+      
+      // Além disso, vamos atualizar o status para manter compatibilidade
+      if (newStageId) {
+        const allStages = await db.select().from(stages);
+        const stage = allStages.find(s => s.id === newStageId);
+        if (stage) {
+          leadData.status = stage.name;
         }
       }
     }
