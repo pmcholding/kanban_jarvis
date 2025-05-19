@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { db } from "./db";
 import { eq, ilike } from "drizzle-orm";
-import { leads, LeadStatus, InsertLead, Lead } from "@shared/schema";
+import { leads, stages, LeadStatus, InsertLead, Lead } from "@shared/schema";
 
 /**
  * Verifica se dois números de telefone são equivalentes, apesar de formatações diferentes
