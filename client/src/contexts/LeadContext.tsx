@@ -107,7 +107,14 @@ export function LeadProvider({ children }: { children: ReactNode }) {
 
   const updateLeadStatus = async (id: number, status: string, position?: number): Promise<Lead> => {
     try {
-      const updateData: any = { status };
+      // Mantenha compatibilidade: status pode ser um stage_id ou um nome de status
+      const isNumeric = !isNaN(Number(status));
+      
+      // Se for numérico, consideramos como stage_id
+      const updateData: any = isNumeric 
+        ? { stage_id: Number(status) } 
+        : { status }; // Se não, mantém compatibilidade com o status
+
       if (position !== undefined) {
         updateData.position = position;
       }

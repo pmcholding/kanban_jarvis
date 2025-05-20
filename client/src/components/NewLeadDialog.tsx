@@ -61,6 +61,14 @@ export default function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps
   const handleSubmit = async (data: any) => {
     setIsSubmitting(true);
     try {
+      // Certifique-se de que stage_id seja o primeiro estágio disponível se não for selecionado
+      if (!data.stage_id && stages.length > 0) {
+        data.stage_id = stages[0].id;
+      }
+      
+      // Garanta que account_id esteja definido
+      data.account_id = accountId || "1";
+      
       await createLead(data);
       toast({
         title: "Lead Created",
@@ -141,28 +149,30 @@ export default function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps
 
             <FormField
               control={form.control}
-              name="status"
+              name="stage_id"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Status</FormLabel>
+                  <FormLabel>Stage</FormLabel>
                   <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
+                    onValueChange={(value) => field.onChange(value ? parseInt(value) : undefined)}
+                    value={field.value !== undefined ? String(field.value) : ""}
                   >
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select status" />
+                        <SelectValue placeholder="Select stage" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {stagesLoading ? (
-                        <SelectItem value={LeadStatus.NEW}>Loading...</SelectItem>
+                        <SelectItem value="">Loading...</SelectItem>
                       ) : (
-                        stages.map(stage => (
-                          <SelectItem key={stage.id} value={stage.name}>
-                            {stage.name}
-                          </SelectItem>
-                        ))
+                        stages
+                          .filter(stage => stage.account_id === (accountId || "1"))
+                          .map(stage => (
+                            <SelectItem key={stage.id} value={stage.id.toString()}>
+                              {stage.name}
+                            </SelectItem>
+                          ))
                       )}
                     </SelectContent>
                   </Select>
