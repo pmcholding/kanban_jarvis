@@ -19,7 +19,7 @@ interface HeaderProps {
   accountId?: string;
 }
 
-export default function Header({ onAddLead, onSearch }: HeaderProps) {
+export default function Header({ onAddLead, onSearch, accountId = "1" }: HeaderProps) {
   const { refreshLeads, searchLeads } = useLeads();
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<Lead[]>([]);
@@ -238,7 +238,7 @@ export default function Header({ onAddLead, onSearch }: HeaderProps) {
             Add Lead
           </Button>
           
-          <Link href="/stages">
+          <Link href={`/${accountId}/stages`}>
             <Button variant="outline" size="sm" className="text-gray-700">
               <Settings className="h-4 w-4 mr-1" />
               Manage Stages

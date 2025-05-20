@@ -2,38 +2,51 @@ import { useState } from "react";
 import { DragDropContext } from "react-beautiful-dnd";
 import { useLeads } from "@/contexts/LeadContext";
 import { useStages } from "@/contexts/StageContext";
+import { useAccount } from "@/contexts/AccountContext";
 import Header from "@/components/Header";
 import KanbanColumn from "@/components/KanbanColumn";
 import NewLeadDialog from "@/components/NewLeadDialog";
 import LeadDetailsDialog from "@/components/LeadDetailsDialog";
 import { Lead } from "@shared/schema";
+import { useRoute } from "wouter";
 
 export default function KanbanBoard() {
   const { leads, isLoading: leadsLoading, reorderLeads, refreshLeads, searchLeads } = useLeads();
   const { stages, isLoading: stagesLoading } = useStages();
+  const { accountId } = useAccount();
+  const [_, params] = useRoute('/:accountId/kanban');
+  const currentAccountId = params?.accountId || accountId || "1";
+  
   const [showNewLeadDialog, setShowNewLeadDialog] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [searchResults, setSearchResults] = useState<Lead[] | null>(null);
 
   const isLoading = leadsLoading || stagesLoading;
 
-  // Group leads by status and sort by position (filtered by search results if available)
+  // Group leads by stage_id and sort by position (filtered by search results if available)
   const displayLeads = searchResults || leads;
   
-  const leadsByStatus = isLoading 
+  // Filtra os leads pela conta atual
+  const accountLeads = displayLeads.filter(lead => lead.account_id === currentAccountId);
+  
+  // Agrupa os leads por stage_id
+  const leadsByStageId = isLoading 
     ? {}
-    : displayLeads.reduce((acc, lead) => {
-        if (!acc[lead.status]) {
-          acc[lead.status] = [];
+    : accountLeads.reduce((acc, lead) => {
+        // Use stage_id como chave ou fallback para status como compatibilidade
+        const key = lead.stage_id ? lead.stage_id.toString() : lead.status;
+        
+        if (!acc[key]) {
+          acc[key] = [];
         }
-        acc[lead.status].push(lead);
+        acc[key].push(lead);
         return acc;
       }, {} as Record<string, Lead[]>);
   
   // Sort leads in each column by their position value
   if (!isLoading) {
-    Object.keys(leadsByStatus).forEach(status => {
-      leadsByStatus[status].sort((a, b) => {
+    Object.keys(leadsByStageId).forEach(stageKey => {
+      leadsByStageId[stageKey].sort((a, b) => {
         // Se position não estiver definido, use a ordem natural
         const posA = a.position !== null && a.position !== undefined ? a.position : 0;
         const posB = b.position !== null && b.position !== undefined ? b.position : 0;
