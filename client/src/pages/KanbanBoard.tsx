@@ -115,7 +115,7 @@ export default function KanbanBoard() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex flex-col bg-gray-100">
-        <Header onAddLead={handleAddLead} />
+        <Header onAddLead={handleAddLead} accountId={currentAccountId} />
         <div className="flex justify-center items-center flex-grow">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-gray-900"></div>
         </div>
@@ -128,6 +128,7 @@ export default function KanbanBoard() {
       <Header 
         onAddLead={handleAddLead} 
         onSearch={handleSearch}
+        accountId={currentAccountId}
       />
       
       <DragDropContext onDragEnd={handleDragEnd}>
@@ -151,8 +152,8 @@ export default function KanbanBoard() {
                 key={stage.id}
                 title={stage.name} 
                 status={stage.name}
-                leads={leadsByStatus[stage.name] || []} 
-                color="bg-blue-500"
+                leads={leadsByStageId[stage.id.toString()] || []} 
+                color={stage.color || "bg-blue-500"}
                 onLeadClick={handleViewLead}
               />
             ))}

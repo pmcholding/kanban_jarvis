@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { LeadStatus, insertLeadSchema } from "@shared/schema";
 import { useLeads } from "@/contexts/LeadContext";
 import { useStages } from "@/contexts/StageContext";
+import { useAccount } from "@/contexts/AccountContext";
 import { useToast } from "@/hooks/use-toast";
 import { X } from "lucide-react";
 import {
@@ -39,6 +40,7 @@ interface NewLeadDialogProps {
 export default function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps) {
   const { createLead } = useLeads();
   const { stages, isLoading: stagesLoading } = useStages();
+  const { accountId } = useAccount();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -48,9 +50,11 @@ export default function NewLeadDialog({ open, onOpenChange }: NewLeadDialogProps
       nome: "",
       email: "",
       phone: "",
-      status: LeadStatus.NEW,
+      status: LeadStatus.NEW, // Mantido para compatibilidade
+      stage_id: undefined, // Será definido com o primeiro estágio disponível
       chat_url: "",
       notes: "",
+      account_id: accountId || "1",
     },
   });
 
