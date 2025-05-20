@@ -169,14 +169,23 @@ export function LeadProvider({ children }: { children: ReactNode }) {
       if (source.droppableId !== destination.droppableId) {
         const newLeads = allLeads.filter(lead => lead.id !== leadId);
         
+        // O droppableId agora pode ser um ID de estágio numérico (convertido para string)
+        const isNumericId = !isNaN(Number(destination.droppableId));
+        
+        // Filtra leads pelo estágio correto (usando stage_id se o ID for numérico, ou status para compatibilidade)
         const destinationLeads = newLeads.filter(lead => 
-          lead.status === destination.droppableId
+          isNumericId 
+            ? lead.stage_id === Number(destination.droppableId)
+            : lead.status === destination.droppableId
         );
         
+        // Atualiza o lead movido (usando stage_id ou status dependendo do tipo de ID)
         const updatedLead = { 
-          ...movedLead, 
-          status: destination.droppableId,
-          position: destination.index
+          ...movedLead,
+          position: destination.index,
+          ...(isNumericId 
+            ? { stage_id: Number(destination.droppableId) } 
+            : { status: destination.droppableId })
         };
         
         destinationLeads.splice(destination.index, 0, updatedLead);
@@ -185,19 +194,32 @@ export function LeadProvider({ children }: { children: ReactNode }) {
           destinationLeads[i].position = i;
         }
         
+        // Atualiza a lista final de leads
+        const isNumericId = !isNaN(Number(destination.droppableId));
+        
         const finalLeads = [
-          ...newLeads.filter(lead => lead.status !== destination.droppableId),
+          ...newLeads.filter(lead => isNumericId 
+            ? lead.stage_id !== Number(destination.droppableId)
+            : lead.status !== destination.droppableId),
           ...destinationLeads
         ];
         
         queryClient.setQueryData(["leads", currentAccountId], finalLeads);
         
+        // Prepara os dados para atualização na API
+        const updateData = isNumericId
+          ? { 
+              stage_id: Number(destination.droppableId),
+              position: destination.index 
+            }
+          : { 
+              status: destination.droppableId,
+              position: destination.index 
+            };
+            
         const updateResult = await updateLeadMutation.mutateAsync({ 
           id: leadId, 
-          leadData: { 
-            status: destination.droppableId,
-            position: destination.index 
-          } 
+          leadData: updateData
         });
         
         console.log(`Successfully moved lead ${leadId} to ${destination.droppableId} at position ${destination.index}`, updateResult);

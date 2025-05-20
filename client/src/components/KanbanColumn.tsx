@@ -4,7 +4,8 @@ import LeadCard from "./LeadCard";
 
 interface KanbanColumnProps {
   title: string;
-  status: string;
+  status: string; // Mantido para compatibilidade com o ID do Droppable
+  stageId?: number; // ID do estágio para uso nas operações de drag-n-drop
   leads: Lead[];
   color: string;
   onLeadClick: (lead: Lead) => void;
@@ -13,6 +14,7 @@ interface KanbanColumnProps {
 export default function KanbanColumn({ 
   title, 
   status, 
+  stageId,
   leads: unsortedLeads, // Renomeado para clarificar que estamos recebendo leads não ordenados
   color,
   onLeadClick 
@@ -37,7 +39,7 @@ export default function KanbanColumn({
         </h3>
       </div>
       
-      <Droppable droppableId={status}>
+      <Droppable droppableId={stageId ? stageId.toString() : status}>
         {(provided, snapshot) => (
           <div 
             ref={provided.innerRef}

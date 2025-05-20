@@ -152,6 +152,7 @@ export default function KanbanBoard() {
                 key={stage.id}
                 title={stage.name} 
                 status={stage.name}
+                stageId={stage.id}
                 leads={leadsByStageId[stage.id.toString()] || []} 
                 color={stage.color || "bg-blue-500"}
                 onLeadClick={handleViewLead}
