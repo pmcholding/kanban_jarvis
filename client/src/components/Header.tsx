@@ -16,6 +16,7 @@ import {
 interface HeaderProps {
   onAddLead: () => void;
   onSearch?: (results: Lead[] | null) => void;
+  accountId?: string;
 }
 
 export default function Header({ onAddLead, onSearch }: HeaderProps) {
