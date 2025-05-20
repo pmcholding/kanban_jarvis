@@ -170,11 +170,11 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         const newLeads = allLeads.filter(lead => lead.id !== leadId);
         
         // O droppableId agora pode ser um ID de estágio numérico (convertido para string)
-        const isNumericId = !isNaN(Number(destination.droppableId));
+        const isNumericDestination = !isNaN(Number(destination.droppableId));
         
         // Filtra leads pelo estágio correto (usando stage_id se o ID for numérico, ou status para compatibilidade)
         const destinationLeads = newLeads.filter(lead => 
-          isNumericId 
+          isNumericDestination 
             ? lead.stage_id === Number(destination.droppableId)
             : lead.status === destination.droppableId
         );
@@ -183,7 +183,7 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         const updatedLead = { 
           ...movedLead,
           position: destination.index,
-          ...(isNumericId 
+          ...(isNumericDestination 
             ? { stage_id: Number(destination.droppableId) } 
             : { status: destination.droppableId })
         };
@@ -195,10 +195,8 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         }
         
         // Atualiza a lista final de leads
-        const isNumericId = !isNaN(Number(destination.droppableId));
-        
         const finalLeads = [
-          ...newLeads.filter(lead => isNumericId 
+          ...newLeads.filter(lead => isNumericDestination 
             ? lead.stage_id !== Number(destination.droppableId)
             : lead.status !== destination.droppableId),
           ...destinationLeads
@@ -207,7 +205,7 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         queryClient.setQueryData(["leads", currentAccountId], finalLeads);
         
         // Prepara os dados para atualização na API
-        const updateData = isNumericId
+        const updateData = isNumericDestination
           ? { 
               stage_id: Number(destination.droppableId),
               position: destination.index 
@@ -225,8 +223,14 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         console.log(`Successfully moved lead ${leadId} to ${destination.droppableId} at position ${destination.index}`, updateResult);
       } 
       else {
+        // O droppableId agora pode ser um ID de estágio numérico
+        const isNumericSource = !isNaN(Number(source.droppableId));
+        
+        // Filtra leads pelo estágio correto (usando stage_id ou status)
         const columnLeads = [...allLeads.filter(lead => 
-          lead.status === source.droppableId
+          isNumericSource
+            ? lead.stage_id === Number(source.droppableId)
+            : lead.status === source.droppableId
         )];
         
         const [removedLead] = columnLeads.splice(source.index, 1);
@@ -241,7 +245,11 @@ export function LeadProvider({ children }: { children: ReactNode }) {
         });
         
         const newLeads = [
-          ...allLeads.filter(lead => lead.status !== source.droppableId),
+          ...allLeads.filter(lead => 
+            isNumericSource
+              ? lead.stage_id !== Number(source.droppableId)
+              : lead.status !== source.droppableId
+          ),
           ...columnLeads
         ];
         
