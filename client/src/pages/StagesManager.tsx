@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useAccount } from "@/contexts/AccountContext";
 import {
   Form,
   FormControl,
@@ -68,6 +69,7 @@ const stageFormSchema = z.object({
 // Component to manage stages
 export default function StagesManager() {
   const { stages, isLoading, createStage, updateStage, deleteStage, reorderStages } = useStages();
+  const { accountId } = useAccount();
   const [openDialog, setOpenDialog] = useState(false);
   const [editingStage, setEditingStage] = useState<Stage | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -194,7 +196,7 @@ export default function StagesManager() {
     <div className="container mx-auto py-8">
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center space-x-2">
-          <Link href="/kanban">
+          <Link href={`/${accountId}/kanban`}>
             <Button variant="outline" size="sm" className="flex items-center gap-1">
               <ArrowLeft className="h-4 w-4" />
               Back to Kanban
