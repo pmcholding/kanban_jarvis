@@ -1,8 +1,9 @@
 import { Draggable } from "react-beautiful-dnd";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, User } from "lucide-react";
 import { Lead, LeadStatus, LeadStatusType } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
 import { useStages } from "@/contexts/StageContext";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 interface LeadCardProps {
   lead: Lead;
@@ -57,6 +58,13 @@ export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
           >
             <div className="flex justify-between">
               <div className="flex items-center">
+                <Avatar className="h-8 w-8 mr-2 flex-shrink-0">
+                  <AvatarImage src={`https://ui-avatars.com/api/?name=${encodeURIComponent(lead.nome)}&background=random`} alt={lead.nome} />
+                  <AvatarFallback>
+                    <User className="h-4 w-4" />
+                  </AvatarFallback>
+                </Avatar>
+                
                 {currentStage && (
                   <div 
                     className="w-3 h-3 rounded-full mr-2 flex-shrink-0" 
