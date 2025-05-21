@@ -188,8 +188,14 @@ export default function Header({ onAddLead, onSearch, accountId = "1" }: HeaderP
   };
 
   const handleRefresh = () => {
+    // Limpa a busca
     clearSearch();
+    
+    // Atualiza os dados
     refreshLeads();
+    
+    // Atualiza a página completamente
+    window.location.reload();
   };
 
   return (
@@ -245,22 +251,7 @@ export default function Header({ onAddLead, onSearch, accountId = "1" }: HeaderP
             </Button>
           </Link>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button 
-                className="h-8 w-8 rounded-full p-0" 
-                variant="default"
-              >
-                <span className="sr-only">Open user menu</span>
-                <span className="font-medium">US</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem>Profile</DropdownMenuItem>
-              <DropdownMenuItem>Settings</DropdownMenuItem>
-              <DropdownMenuItem>Sign out</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* Menu de usuário removido conforme solicitado */}
         </div>
       </div>
     </header>
