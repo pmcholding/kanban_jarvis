@@ -2,6 +2,7 @@ import { Draggable } from "react-beautiful-dnd";
 import { MessageSquare } from "lucide-react";
 import { Lead, LeadStatus, LeadStatusType } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
+import { useStages } from "@/contexts/StageContext";
 
 interface LeadCardProps {
   lead: Lead;
@@ -17,6 +18,9 @@ const statusClasses = {
 };
 
 export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
+  // Buscar os estágios para obter a cor do estágio atual
+  const { stages } = useStages();
+  
   const handleCardClick = () => {
     onClick(lead);
   };
@@ -24,6 +28,9 @@ export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
   const handleChatClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.stopPropagation();
   };
+  
+  // Encontrar o estágio atual do lead para obter sua cor
+  const currentStage = stages.find(stage => stage.id === lead.stage_id);
 
   // Calculate time difference
   const timeAgo = lead.created_at 
@@ -40,13 +47,25 @@ export default function LeadCard({ lead, index, onClick }: LeadCardProps) {
             {...provided.dragHandleProps}
             className={`bg-white rounded-md shadow-md p-4 mb-3 border-l-4 cursor-pointer
               transition duration-200 hover:shadow-xl hover:-translate-y-1
-              ${statusClasses[lead.status as LeadStatusType] || "border-gray-300"}
+              ${!currentStage ? statusClasses[lead.status as LeadStatusType] || "border-gray-300" : ""}
               ${snapshot.isDragging ? "opacity-80 shadow-xl" : "opacity-100"}`}
             onClick={handleCardClick}
-            style={provided.draggableProps.style}
+            style={{
+              ...provided.draggableProps.style,
+              borderLeftColor: currentStage?.color || undefined
+            }}
           >
             <div className="flex justify-between">
-              <h4 className="font-medium text-gray-900">{lead.nome}</h4>
+              <div className="flex items-center">
+                {currentStage && (
+                  <div 
+                    className="w-3 h-3 rounded-full mr-2 flex-shrink-0" 
+                    style={{ backgroundColor: currentStage.color }}
+                    title={currentStage.name}
+                  />
+                )}
+                <h4 className="font-medium text-gray-900">{lead.nome}</h4>
+              </div>
               <div className="text-xs text-gray-500">{timeAgo}</div>
             </div>
             

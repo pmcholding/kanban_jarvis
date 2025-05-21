@@ -191,11 +191,14 @@ export default function Header({ onAddLead, onSearch, accountId = "1" }: HeaderP
     // Limpa a busca
     clearSearch();
     
-    // Atualiza os dados
+    // Atualiza apenas os dados dos leads sem recarregar a página
     refreshLeads();
     
-    // Atualiza a página completamente
-    window.location.reload();
+    // Mostra um toast para feedback
+    toast({
+      title: "Atualizado!",
+      description: "Os leads foram atualizados com sucesso.",
+    });
   };
 
   return (
